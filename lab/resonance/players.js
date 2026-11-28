@@ -9,6 +9,9 @@ let last=0,flipped=-1e5,dir=1,revision=0
 const loops=new Map(), timers=new Set(),loopBows=new Map()
 const clamp=v=>Math.max(0,Math.min(1,v)), now=()=>performance.now()
 function wake(){if(!ctx){ctx=new AudioContext();audio=orchestraSound(ctx);volume()}if(ctx.state!=='running')ctx.resume().catch(()=>{})}
+function balance(){
+ audio?.balance(hero,Boolean(hand),scene===3&&$('mix').selectedIndex===0)
+}
 function volume(){if(audio)audio.master.gain.setTargetAtTime(muted?0:scene===4?.31:.62,ctx.currentTime,.03)}
 $('mute').onclick=()=>{muted=!muted;wake();volume();$('mute').textContent=muted?'音 OFF':'音 ON';$('mute').setAttribute('aria-pressed',String(muted))}
 function later(fn,ms){const id=setTimeout(()=>{timers.delete(id);fn()},ms);timers.add(id)}
@@ -25,11 +28,13 @@ function resize(){const r=pad.getBoundingClientRect(),d=Math.min(devicePixelRati
 function setup(){
  end(false);const s=$('scene').selectedIndex
  if(scene!==s){clearBand();total=0;scene=s;field();revision++}
- hero=$('hero').selectedIndex;volume();pad.parentElement.classList.toggle('night',scene===4)
+ hero=$('hero').selectedIndex;volume();balance()
+ $('mix-panel').hidden=scene!==3;$('partner').textContent=hero===5?'大剣士へ':'ローラーへ';pad.parentElement.classList.toggle('night',scene===4)
  $('guide').textContent=guides[hero]+(scene===3?'　一節ずつ奏者を替えると重なります。':'')
  $('action').hidden=scene!==2&&scene!==3;$('action').textContent=scene===2?'組み直す':'楽団の音を消す';status()
 }
 function status(){
+ if(scene===3)$('parts').textContent=loops.size?'重奏中　'+Array.from(loops.keys(),i=>$('hero').options[i].text.split(' · ')[0]).join('・'):'一節弾くと、その奏者の音がここに残ります。'
  const bonus=hero===4?'　'+(dir>0?'↻ 上行':'↺ 下行')+' Lv.'+(1+Number(spinTotal>=12)+Number(spinTotal>=32)):''
  $('status').textContent=(scene===2?(total===36?'共鳴核を解放':stageNames[Math.floor(total/12)]+'　'+total+'/36'):scene===3?'重なる奏者 '+loops.size+'/6':scene===4?'夜の演奏庭園':'解放 '+total)+bonus
 }
@@ -44,8 +49,8 @@ function note(n,x,weight=1,delay=0,kind=hero,duration){
 function loopPhrase(lane){
  for(const e of lane.events)later(()=>{
    if(loops.get(lane.hero)!==lane)return
-   if(e.type==='note')audio.note(e.kind,e.hz,e.x,e.weight*.6,0,e.duration)
-   else if(e.type==='start'){loopBows.get(lane.hero)?.stop();loopBows.set(lane.hero,glass(ctx,audio.input,e.x,e.y,2,true))}
+   if(e.type==='note')audio.note(e.kind,e.hz,e.x,e.weight*.6,0,e.duration,audio.lanes[lane.hero])
+   else if(e.type==='start'){loopBows.get(lane.hero)?.stop();loopBows.set(lane.hero,glass(ctx,audio.lanes[lane.hero],e.x,e.y,2,true))}
    else if(e.type==='move')loopBows.get(lane.hero)?.move(e.x,e.y,e.depth,2)
    else{loopBows.get(lane.hero)?.stop();loopBows.delete(lane.hero)}
  },e.t)
@@ -88,6 +93,7 @@ function start(e){
  if(hand||scene===2&&total===36)return
  wake();pad.setPointerCapture(e.pointerId);const q=touch(e)
  hand={...q,id:e.pointerId,start:now(),moved:now(),links:[],path:[q],events:[],count:0,degree:4,turn:0,lastNote:3,depth:.025,speed:0,recordAt:0}
+ balance()
  if(hero===4){dir=1;spin();hand.timer=setInterval(spin,85)}
  else if(hero===5){hand.bow=glass(ctx,audio.input,q.x,q.y,2,true);capture({type:'start',...q})}
  else if(hero===2){const root=near(q)[0];if(root&&distance(root,q)<.14)near(root).filter(o=>distance(o,root)<.25).slice(0,scene===1?7:4).forEach((o,i)=>{if(release(o))note(o.n,o.x,1/(1+i*.13),i*.109)})}
@@ -107,7 +113,7 @@ function end(ok){
      const period=Math.max(2600,now()-p.start+1050,...p.events.map(e=>e.t+650))
      loops.set(hero,{hero,events:p.events,period,next:now()+750})}
  }
- hand=null;status()
+ hand=null;balance();status()
 }
 function frame(t){
  updateBand(t);const dt=Math.min(.08,Math.max(0,(t-last)/1000));last=t;g.clearRect(0,0,w,h)
@@ -147,4 +153,7 @@ pad.onpointercancel=pad.onlostpointercapture=e=>{if(hand?.id===e.pointerId)end(f
 $('hero').onchange=$('scene').onchange=setup
 $('action').onclick=()=>{end(false);if(scene===3)clearBand();else{total=0;field()}status()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){end(false);clearBand();status();ctx?.suspend()}})
+$('mix').onchange=balance
+$('partner').onclick=()=>{$('hero').selectedIndex=hero===5?1:5;setup()}
+if(new URLSearchParams(location.search).get('play')==='duo'){$('scene').selectedIndex=3;$('hero').selectedIndex=1}
 new ResizeObserver(resize).observe(pad);resize();setup();requestAnimationFrame(frame)

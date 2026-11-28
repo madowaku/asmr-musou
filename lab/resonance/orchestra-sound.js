@@ -18,11 +18,22 @@ export function orchestraSound(ctx){
    const d=ctx.createDelay(1),p=ctx.createStereoPanner(),v=ctx.createGain()
    d.delayTime.value=sec;p.pan.value=x;v.gain.value=amp;input.connect(d).connect(v).connect(p).connect(lim)
  }
+ const lanes=Array.from({length:6},()=>{
+   const gain=ctx.createGain()
+   gain.connect(input)
+   return gain
+ })
+ function balance(selected,playing,focused){
+   lanes.forEach((lane,i)=>{
+     const target=!focused?1:playing?.55:i===selected?1:.67
+     lane.gain.setTargetAtTime(target,ctx.currentTime,playing?.055:.21)
+   })
+ }
  const active=new Set()
- function note(hero,hz,x,weight=1,delay=0,duration=[1.45,1.03,.58,1.25,.88,.96][hero]){
+ function note(hero,hz,x,weight=1,delay=0,duration=[1.45,1.03,.58,1.25,.88,.96][hero],destination=input){
    if(active.size>=85)return
    const t=ctx.currentTime+delay,pan=ctx.createStereoPanner()
-   pan.pan.value=(x-.5)*1.35;pan.connect(input);active.add(pan)
+   pan.pan.value=(x-.5)*1.35;pan.connect(destination);active.add(pan)
    const strength=.108*weight/Math.sqrt(1+active.size*.095)
    const attack=hero===3?.15:hero===5?.04:.008
    colors[hero].forEach(([r,a,decay],i)=>{
@@ -34,5 +45,5 @@ export function orchestraSound(ctx){
      osc.onended=()=>{osc.disconnect();vol.disconnect();if(i===0){active.delete(pan);pan.disconnect()}}
    })
  }
- return {input,master,note}
+ return {input,master,note,lanes,balance}
 }
