@@ -23,10 +23,10 @@ export function orchestraSound(ctx){
    gain.connect(input)
    return gain
  })
- function balance(selected,playing,focused){
+ function balance(selected,playing,focused,resting){
    lanes.forEach((lane,i)=>{
-     const target=!focused?1:playing?.55:i===selected?1:.67
-     lane.gain.setTargetAtTime(target,ctx.currentTime,playing?.055:.21)
+     const target=resting?.has(i)?0:!focused?1:playing?.55:i===selected?1:.67
+     lane.gain.setTargetAtTime(target,ctx.currentTime,target===0?.025:playing?.055:.21)
    })
  }
  const active=new Set()

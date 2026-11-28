@@ -6,16 +6,17 @@ const guides=['結晶をつないで離すと、指の順にベルが響きま�
 const stageNames=['外殻','内層','共鳴核']
 let scene=0,hero=0,ctx,audio,muted=false,nodes=[],w,h,side,hand=null,total=0,spinTotal=0
 let last=0,flipped=-1e5,dir=1,revision=0
+const resting=new Set()
 const loops=new Map(), timers=new Set(),loopBows=new Map()
 const clamp=v=>Math.max(0,Math.min(1,v)), now=()=>performance.now()
 function wake(){if(!ctx){ctx=new AudioContext();audio=orchestraSound(ctx);volume()}if(ctx.state!=='running')ctx.resume().catch(()=>{})}
 function balance(){
- audio?.balance(hero,Boolean(hand),scene===3&&$('mix').selectedIndex===0)
+ audio?.balance(hero,Boolean(hand),scene===3&&$('mix').selectedIndex===0,resting)
 }
 function volume(){if(audio)audio.master.gain.setTargetAtTime(muted?0:scene===4?.31:.62,ctx.currentTime,.03)}
 $('mute').onclick=()=>{muted=!muted;wake();volume();$('mute').textContent=muted?'音 OFF':'音 ON';$('mute').setAttribute('aria-pressed',String(muted))}
 function later(fn,ms){const id=setTimeout(()=>{timers.delete(id);fn()},ms);timers.add(id)}
-function clearBand(){loops.clear();for(const t of timers)clearTimeout(t);timers.clear();for(const b of loopBows.values())b.stop();loopBows.clear()}
+function clearBand(){resting.clear();loops.clear();refreshChairs();balance();for(const t of timers)clearTimeout(t);timers.clear();for(const b of loopBows.values())b.stop();loopBows.clear()}
 function field(){
  const amount=[32,96,36,32,22][scene]
  nodes=Array.from({length:amount},(_,i)=>{
@@ -33,10 +34,30 @@ function setup(){
  $('guide').textContent=guides[hero]+(scene===3?'　一節ずつ奏者を替えると重なります。':'')
  $('action').hidden=scene!==2&&scene!==3;$('action').textContent=scene===2?'組み直す':'楽団の音を消す';status()
 }
+function refreshChairs(){
+ const group=$('chairs')
+ for(const button of group.querySelectorAll('button')){
+   if(!loops.has(Number(button.value)))button.remove()
+ }
+ for(const id of loops.keys()){
+   let button=group.querySelector('[value="'+id+'"]')
+   const name=$('hero').options[id].text.split(' · ')[1]
+   if(!button){
+     button=document.createElement('button');button.type='button';button.value=id
+     button.setAttribute('aria-label',name+'の重奏');group.append(button)
+     button.onclick=()=>{
+       if(resting.has(id))resting.delete(id);else resting.add(id)
+       balance();refreshChairs();status()
+     }
+   }
+   button.setAttribute('aria-pressed',String(!resting.has(id)))
+   button.textContent=name+(resting.has(id)?'・休み':'・演奏中')
+ }
+}
 function status(){
- if(scene===3)$('parts').textContent=loops.size?'重奏中　'+Array.from(loops.keys(),i=>$('hero').options[i].text.split(' · ')[0]).join('・'):'一節弾くと、その奏者の音がここに残ります。'
+ if(scene===3)$('parts').textContent=loops.size?'楽器をタップして休む／戻る':'一節弾くと、その奏者の音がここに残ります。'
  const bonus=hero===4?'　'+(dir>0?'↻ 上行':'↺ 下行')+' Lv.'+(1+Number(spinTotal>=12)+Number(spinTotal>=32)):''
- $('status').textContent=(scene===2?(total===36?'共鳴核を解放':stageNames[Math.floor(total/12)]+'　'+total+'/36'):scene===3?'重なる奏者 '+loops.size+'/6':scene===4?'夜の演奏庭園':'解放 '+total)+bonus
+ $('status').textContent=(scene===2?(total===36?'共鳴核を解放':stageNames[Math.floor(total/12)]+'　'+total+'/36'):scene===3?'重なる奏者 '+(loops.size-resting.size)+'/6':scene===4?'夜の演奏庭園':'解放 '+total)+bonus
 }
 function available(o){return scene===2?!o.broken&&Math.floor(o.i/12)===Math.floor(total/12):now()-o.used>1450}
 function release(o){if(!available(o))return false;o.used=now();o.broken=true;total++;if(scene===1&&total%12===0){[0,2,4].forEach((d,i)=>audio.note(3,scaleHz(d+(total/12)%3),.25+i*.25,.29,i*.075,1.3))}if(scene===2&&total%12===0){[0,2,4].forEach((n,i)=>audio.note([0,1,3][total/12-1],scaleHz(n-2*(total/12-1)),.3+i*.2,.36,i*.11))}status();return true}
@@ -111,7 +132,7 @@ function end(ok){
    if(scene===3&&p.events.length){if(hero===5&&!p.events.some(e=>e.type==='stop'))p.events.push({type:'stop',t:now()-p.start})
      loopBows.get(hero)?.stop();loopBows.delete(hero)
      const period=Math.max(2600,now()-p.start+1050,...p.events.map(e=>e.t+650))
-     loops.set(hero,{hero,events:p.events,period,next:now()+750})}
+     resting.delete(hero);loops.set(hero,{hero,events:p.events,period,next:now()+750});refreshChairs()}
  }
  hand=null;balance();status()
 }
