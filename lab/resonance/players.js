@@ -1,3 +1,4 @@
+import {validScore} from './score.js'
 import {orchestraSound,scaleHz} from './orchestra-sound.js'
 import {glass,pitch} from './glass.js'
 const $=id=>document.getElementById(id),pad=$('pad'),g=pad.getContext('2d'),tau=2*Math.PI
@@ -35,6 +36,7 @@ function setup(){
  $('action').hidden=scene!==2&&scene!==3;$('action').textContent=scene===2?'組み直す':'楽団の音を消す';status()
 }
 function refreshChairs(){
+ $('keep').disabled=!loops.size
  const group=$('chairs')
  for(const button of group.querySelectorAll('button')){
    if(!loops.has(Number(button.value)))button.remove()
@@ -172,6 +174,37 @@ pad.onpointerdown=start;pad.onpointermove=e=>{if(hand?.id===e.pointerId)trace(to
 pad.onpointerup=e=>{if(hand?.id===e.pointerId){trace(touch(e));end(true)}}
 pad.onpointercancel=pad.onlostpointercapture=e=>{if(hand?.id===e.pointerId)end(false)}
 $('hero').onchange=$('scene').onchange=setup
+const slot='resonance.atelier.ensemble.v1'
+function slotLabel(exists){
+ $('recall').disabled=!exists
+ $('keep').textContent=exists?'今の合奏で上書き':'合奏を保存'
+}
+try{slotLabel(localStorage.getItem(slot)!==null)}catch{$('save-msg').textContent='このブラウザでは保存を利用できません。'}
+$('keep').onclick=()=>{
+ if(hand||!loops.size)return
+ const t=now()
+ const lanes=Array.from(loops.values(),({hero,events,period,next})=>({hero,events,period,wait:Math.max(0,next-t),rest:resting.has(hero)}))
+ try{
+   localStorage.setItem(slot,JSON.stringify({version:1,hero,mix:$('mix').selectedIndex,lanes}))
+   slotLabel(true);$('save-msg').textContent=lanes.length+'人の合奏を保存しました。'
+ }catch{$('save-msg').textContent='保存できませんでした。ブラウザの保存設定・空き容量を確認してください。'}
+}
+$('recall').onclick=()=>{
+ if(hand)return
+ let saved
+ try{
+   saved=JSON.parse(localStorage.getItem(slot))
+   if(!validScore(saved))throw Error()
+ }catch{$('save-msg').textContent='保存した合奏を読み込めませんでした。';return}
+ wake();clearBand()
+ $('hero').selectedIndex=saved.hero;$('mix').selectedIndex=saved.mix;setup()
+ const first=Math.min(...saved.lanes.map(l=>l.wait)), t=now()+180
+ for(const lane of saved.lanes){
+   loops.set(lane.hero,{hero:lane.hero,events:lane.events,period:lane.period,next:t+lane.wait-first})
+   if(lane.rest)resting.add(lane.hero)
+ }
+ refreshChairs();balance();status();$('save-msg').textContent=saved.lanes.length+'人の合奏を開きました。'
+}
 $('action').onclick=()=>{end(false);if(scene===3)clearBand();else{total=0;field()}status()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){end(false);clearBand();status();ctx?.suspend()}})
 $('mix').onchange=balance
