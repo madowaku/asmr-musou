@@ -31,7 +31,7 @@ function setup(){
  end(false);const s=$('scene').selectedIndex
  if(scene!==s){clearBand();total=0;scene=s;field();revision++}
  hero=$('hero').selectedIndex;volume();balance()
- $('mix-panel').hidden=scene!==3;$('partner').textContent=hero===5?'大剣士へ':'ローラーへ';pad.parentElement.classList.toggle('night',scene===4)
+ $('night-panel').hidden=scene!==4;$('mix-panel').hidden=scene!==3;$('partner').textContent=hero===5?'大剣士へ':'ローラーへ';pad.parentElement.classList.toggle('night',scene===4)
  $('guide').textContent=guides[hero]+(scene===3?'　一節ずつ奏者を替えると重なります。':'')
  $('action').hidden=scene!==2&&scene!==3;$('action').textContent=scene===2?'組み直す':'楽団の音を消す';status()
 }
@@ -57,6 +57,10 @@ function refreshChairs(){
  }
 }
 function status(){
+ if(scene===4){
+   $('night-listen').textContent=loops.size?'合奏を止める':'保存した合奏を聴く'
+   $('night-msg').textContent=loops.size?'保存した合奏を再演中　'+(loops.size-resting.size)+'人が演奏':$('night-listen').disabled?'自由に演奏できます。六人の楽団で保存すると、ここでその合奏も聴けます。':'気が向いたら、合奏の上で自由に弾けます。'
+ }
  if(scene===3)$('parts').textContent=loops.size?'楽器をタップして休む／戻る':'一節弾くと、その奏者の音がここに残ります。'
  const bonus=hero===4?'　'+(dir>0?'↻ 上行':'↺ 下行')+' Lv.'+(1+Number(spinTotal>=12)+Number(spinTotal>=32)):''
  $('status').textContent=(scene===2?(total===36?'共鳴核を解放':stageNames[Math.floor(total/12)]+'　'+total+'/36'):scene===3?'重なる奏者 '+(loops.size-resting.size)+'/6':scene===4?'夜の演奏庭園':'解放 '+total)+bonus
@@ -78,7 +82,7 @@ function loopPhrase(lane){
    else{loopBows.get(lane.hero)?.stop();loopBows.delete(lane.hero)}
  },e.t)
 }
-function updateBand(t){if(scene!==3)return;for(const lane of loops.values())if(t>=lane.next){loopPhrase(lane);lane.next=t+lane.period}}
+function updateBand(t){if(scene!==3&&scene!==4)return;for(const lane of loops.values())if(t>=lane.next){loopPhrase(lane);lane.next=t+lane.period}}
 function spin(){
  const p=hand;if(!p)return
  const o=near(p).find(v=>distance(v,p)<.25+Math.min(.22,p.count*.023));if(!o||!release(o))return
@@ -176,7 +180,7 @@ pad.onpointercancel=pad.onlostpointercapture=e=>{if(hand?.id===e.pointerId)end(f
 $('hero').onchange=$('scene').onchange=setup
 const slot='resonance.atelier.ensemble.v1'
 function slotLabel(exists){
- $('recall').disabled=!exists
+ $('recall').disabled=!exists;$('night-listen').disabled=!exists;$('night-link').hidden=!exists
  $('keep').textContent=exists?'今の合奏で上書き':'合奏を保存'
 }
 try{slotLabel(localStorage.getItem(slot)!==null)}catch{$('save-msg').textContent='このブラウザでは保存を利用できません。'}
@@ -189,15 +193,15 @@ $('keep').onclick=()=>{
    slotLabel(true);$('save-msg').textContent=lanes.length+'人の合奏を保存しました。'
  }catch{$('save-msg').textContent='保存できませんでした。ブラウザの保存設定・空き容量を確認してください。'}
 }
-$('recall').onclick=()=>{
+function openScore(){
  if(hand)return
  let saved
  try{
    saved=JSON.parse(localStorage.getItem(slot))
    if(!validScore(saved))throw Error()
- }catch{$('save-msg').textContent='保存した合奏を読み込めませんでした。';return}
+ }catch{$(scene===4?'night-msg':'save-msg').textContent='保存した合奏を読み込めませんでした。';return}
  wake();clearBand()
- $('hero').selectedIndex=saved.hero;$('mix').selectedIndex=saved.mix;setup()
+ if(scene===3){$('hero').selectedIndex=saved.hero;$('mix').selectedIndex=saved.mix;setup()}
  const first=Math.min(...saved.lanes.map(l=>l.wait)), t=now()+180
  for(const lane of saved.lanes){
    loops.set(lane.hero,{hero:lane.hero,events:lane.events,period:lane.period,next:t+lane.wait-first})
@@ -205,9 +209,15 @@ $('recall').onclick=()=>{
  }
  refreshChairs();balance();status();$('save-msg').textContent=saved.lanes.length+'人の合奏を開きました。'
 }
+$('recall').onclick=openScore
+$('night-listen').onclick=()=>{
+ if(!loops.size){openScore();return}
+ clearBand();status()
+}
 $('action').onclick=()=>{end(false);if(scene===3)clearBand();else{total=0;field()}status()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){end(false);clearBand();status();ctx?.suspend()}})
 $('mix').onchange=balance
 $('partner').onclick=()=>{$('hero').selectedIndex=hero===5?1:5;setup()}
 if(new URLSearchParams(location.search).get('play')==='duo'){$('scene').selectedIndex=3;$('hero').selectedIndex=1}
+if(new URLSearchParams(location.search).get('play')==='night'){$('scene').selectedIndex=4;$('hero').selectedIndex=5}
 new ResizeObserver(resize).observe(pad);resize();setup();requestAnimationFrame(frame)
