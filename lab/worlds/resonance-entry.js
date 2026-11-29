@@ -1,6 +1,7 @@
 import {en,t} from './locale.js'
 const lang=en?'en':'ja'
 document.documentElement.lang=lang
+document.getElementById('journey-door').href='?play=journey&lang='+lang
 document.getElementById('world-home').href='/?lang='+lang
 document.getElementById('night-link').href='?play=night&lang='+lang
 if(en){

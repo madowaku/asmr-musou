@@ -1,3 +1,4 @@
+import {journey} from '../worlds/journey.js'
 import {formal,en,t as tr,materialTips} from '../worlds/locale.js'
 import {size,hints,excite,glyph,drawTails,threadDistance} from './materials.js'
 import {validScore} from './score.js'
@@ -12,6 +13,8 @@ let last=0,flipped=-1e5,dir=1,revision=0
 let material=formal?0:-1
 const tails=[]
 const materialOnsets=new Map()
+const adventure=formal?journey(en):null
+const matOf=o=>scene===5?o.mat:material
 const resting=new Set()
 const loops=new Map(), timers=new Set(),loopBows=new Map()
 const clamp=v=>Math.max(0,Math.min(1,v)), now=()=>performance.now()
@@ -25,6 +28,7 @@ function later(fn,ms){const id=setTimeout(()=>{timers.delete(id);fn()},ms);timer
 function clearBand(){resting.clear();loops.clear();refreshChairs();balance();for(const t of timers)clearTimeout(t);timers.clear();for(const b of loopBows.values())b.stop();loopBows.clear()}
 function field(){
  tails.length=0
+ if(scene===5){nodes=adventure.nodes();return}
  const amount=[32,96,36,32,22][scene]
  nodes=Array.from({length:amount},(_,i)=>{
    const ring=scene===2?2-Math.floor(i/12):Math.floor(i/8),a=(i%(scene===2?12:8)+(ring%2)*.45)*tau/(scene===2?12:8)
@@ -38,10 +42,12 @@ function setup(){
  if(scene!==s){clearBand();total=0;scene=s;field();revision++
    if(formal&&(s===1||s===2)){material=s===1?4:0;$('material').selectedIndex=material+1}
  }
+ if(formal){$('journey-door').hidden=scene!==0;$('journey-panel').hidden=scene!==5;$('material-label').hidden=scene===5}
  hero=$('hero').selectedIndex;volume();balance()
  $('night-panel').hidden=scene!==4;$('mix-panel').hidden=scene!==3;$('partner').textContent=hero===5?'大剣士へ':'ローラーへ';pad.parentElement.classList.toggle('night',scene===4)
  $('guide').textContent=guides[hero]+(scene===3?tr('　一節ずつ奏者を替えると重なります。'):'')
- if(material>=0)$('guide').textContent+='　'+(en?materialTips[material]:hints[material])
+ if(scene===5)$('guide').textContent+='　'+adventure.guide
+ else if(material>=0)$('guide').textContent+='　'+(en?materialTips[material]:hints[material])
  $('action').hidden=scene!==2&&scene!==3;$('action').textContent=scene===2?tr('組み直す'):tr('楽団の音を消す');status()
 }
 function refreshChairs(){
@@ -68,8 +74,8 @@ function refreshChairs(){
 function status(){
  if(formal){
    const next=$('next-stage')
-   next.hidden=!((scene===1&&total>=32)||(scene===2&&total===36))
-   next.textContent=scene===1?tr('巨大オルゴールへ'):tr('楽団で奏でる')
+   next.hidden=!((scene===5&&adventure.done)||(scene===1&&total>=32)||(scene===2&&total===36))
+   next.textContent=scene===5?tr(adventure.stage===8?'夜の庭へ':'次の土地へ'):scene===1?tr('巨大オルゴールへ'):tr('楽団で奏でる')
  }
  if(scene===4){
    $('night-listen').textContent=loops.size?tr('合奏を止める'):tr('保存した合奏を聴く')
@@ -77,7 +83,7 @@ function status(){
  }
  if(scene===3)$('parts').textContent=loops.size?tr('楽器をタップして休む／戻る'):tr('一節弾くと、その奏者の音がここに残ります。')
  const bonus=hero===4?'　'+(dir>0?tr('↻ 上行'):tr('↺ 下行'))+' Lv.'+(1+Number(spinTotal>=12)+Number(spinTotal>=32)):''
- $('status').textContent=(scene===2?(total===36?tr('共鳴核を解放'):stageNames[Math.floor(total/12)]+'　'+total+'/36'):scene===3?tr('重なる奏者 ')+(loops.size-resting.size)+'/6':scene===4?tr('夜の演奏庭園'):tr('解放 ')+total)+bonus
+ $('status').textContent=(scene===5?adventure.status:scene===2?(total===36?tr('共鳴核を解放'):stageNames[Math.floor(total/12)]+'　'+total+'/36'):scene===3?tr('重なる奏者 ')+(loops.size-resting.size)+'/6':scene===4?tr('夜の演奏庭園'):tr('解放 ')+total)+bonus
 }
 function available(o){if(now()<(o.cool||0))return false;return scene===2?!o.broken&&Math.floor(o.i/12)===Math.floor(total/12):now()-o.used>1450}
 function materialNote(mat,hz,x,delay,weight,duration){
@@ -90,16 +96,18 @@ function materialNote(mat,hz,x,delay,weight,duration){
 }
 function release(o,delay=0,chain=true){
  if(!available(o))return false
- if(material>=0){
+ const mat=matOf(o)
+ if(mat>=0){
    const tension=hand?Math.min(1,Math.hypot(hand.x-o.x,hand.y-o.y)*3):0
    const layer=o.layer||0
-   excite(material,o,hero,tension,layer,delay,materialNote,tails)
-   if(material===6&&layer<2){o.layer=layer+1;o.cool=now()+190;return true}
+   excite(mat,o,hero,tension,layer,delay,materialNote,tails)
+   if(scene===5)adventure.resonate(o,(m,n,x,dt,weight)=>materialNote(m,scaleHz(n),x,delay+dt,weight,m===6?1.75:1.2))
+   if(mat===6&&layer<2){o.layer=layer+1;o.cool=now()+190;status();return true}
    o.layer=0
  }
  o.used=now();o.broken=true;total++;if(scene===1&&total%12===0){[0,2,4].forEach((d,i)=>audio.note(3,scaleHz(d+(total/12)%3),.25+i*.25,.29,i*.075,1.3))}if(scene===2&&total%12===0){[0,2,4].forEach((n,i)=>audio.note([0,1,3][total/12-1],scaleHz(n-2*(total/12-1)),.3+i*.2,.36,i*.11))}status()
- if(material===4&&chain&&scene!==2){
-   const nearby=near(o).filter(v=>distance(o,v)<.16).slice(0,hero===4?2:1)
+ if(mat===4&&chain&&scene!==2){
+   const nearby=near(o).filter(v=>matOf(v)===4&&distance(o,v)<.16).slice(0,hero===4?2:1)
    nearby.forEach((v,i)=>release(v,delay+.075*(i+1),false))
  }
  return true}
@@ -143,12 +151,12 @@ function trace(q){
  if([0,1,3].includes(hero)){
    const steps=Math.max(1,Math.ceil(distance(p,q)/.035))
    for(let i=1;i<=steps;i++){const a={x:p.x+dx*i/steps,y:p.y+dy*i/steps}
-     for(const o of near(a)){if(material===5?threadDistance(o,a,w,h)>.048:distance(a,o)>(hero===1?.085:.065))continue
-       if(!p.links.includes(o)){p.links.push(o);if(hero!==1)note(o.n,o.x,.17);if(material===5)materialNote(5,scaleHz(Math.round((1-size(o))*6)),o.x,0,.23,.42)}
+     for(const o of near(a)){if(matOf(o)===5?threadDistance(o,a,w,h)>.048:distance(a,o)>(hero===1?.085:.065))continue
+       if(!p.links.includes(o)){p.links.push(o);if(hero!==1)note(o.n,o.x,.17);if(matOf(o)===5)materialNote(5,scaleHz(Math.round((1-size(o))*6)),o.x,0,.23,.42)}
      }
    }
  }
- if(material===5&&p.links.length&&Math.hypot(dx,dy)>.006&&now()-(p.plucked||0)>140){
+ if(p.links.length&&matOf(p.links.at(-1))===5&&Math.hypot(dx,dy)>.006&&now()-(p.plucked||0)>140){
    const string=p.links.at(-1),tension=Math.min(1,distance(q,string)*3)
    materialNote(5,scaleHz(Math.round((1-size(string))*6))*2**(tension*.45),string.x,0,.22,.48)
    p.plucked=now()
@@ -186,21 +194,23 @@ function end(ok){
 function frame(t){
  for(const bucket of materialOnsets.keys())if(bucket<Math.floor(t/36))materialOnsets.delete(bucket)
  updateBand(t);const dt=Math.min(.08,Math.max(0,(t-last)/1000));last=t;g.clearRect(0,0,w,h)
+ if(formal)$('next-stage').disabled=scene===5&&t<adventure.encoreUntil
+ if(scene===5){adventure.landscape(g,w,h,t);for(const o of nodes)adventure.move(o,t)}
  if(hand?.bow){const p=hand;p.speed*=Math.exp(-dt*5)
    p.depth+=(Math.max(p.force,1-p.speed)-p.depth)*(1-Math.exp(-dt*1.8))
    p.bow.move(p.x,p.y,p.depth,2)
    if(t-p.recordAt>65){capture({type:'move',x:p.x,y:p.y,depth:p.depth});p.recordAt=t}
-   const o=near(p)[0];if(o&&distance(o,p)<.085&&(material!==6||p.depth>=(o.layer||0)*.26)&&t-(p.crushed||0)>175){release(o);p.crushed=t}
+   const o=near(p)[0];if(o&&distance(o,p)<.085&&(matOf(o)!==6||p.depth>=(o.layer||0)*.26)&&t-(p.crushed||0)>175){release(o);p.crushed=t}
  }
  g.lineWidth=1
- for(let i=1;i<=4;i++){g.strokeStyle='#91c3cf28';g.beginPath();g.arc(w*.5,h*.47,i*side*.1,0,tau);g.stroke()}
+ if(scene!==5)for(let i=1;i<=4;i++){g.strokeStyle='#91c3cf28';g.beginPath();g.arc(w*.5,h*.47,i*side*.1,0,tau);g.stroke()}
  if(hero===1||hero===3){
    for(let i=0;i<13;i++){const x=w*(.08+i*.07),bend=Math.sin(i*.28)*h*.10
      g.strokeStyle=hero===1?'#e7c68e44':'#d0baff40';g.lineWidth=hero===1?1:4
      g.beginPath();g.moveTo(x,h*.2+bend);g.lineTo(x,h*.82-bend*.3);g.stroke()}
    g.lineWidth=1
  }
- if(material===7){
+ if(scene===5?(adventure.stage===7||adventure.stage===8):material===7){
    g.strokeStyle='#bfcc8d78'
    for(const rail of [.54,.73])for(let i=0;i<=4;i++){g.beginPath();g.moveTo(Math.max(0,i/4-.052)*w,rail*h);g.lineTo(Math.min(1,i/4+.052)*w,rail*h);g.stroke()}
  }
@@ -210,7 +220,8 @@ function frame(t){
    const pull=o.pull&&age<240?Math.min(1,age/190):0
    const x=(o.x+(pull?(o.pull.x-o.x)*pull:0))*w,y=(o.y+(pull?(o.pull.y-o.y)*pull:0))*h
    g.globalAlpha=age<240?Math.max(.05,1-age/240):1;g.fillStyle=palette[o.i%6]
-   if(material>=0)glyph(g,material,o,x,y,t,hand?.links.includes(o)?Math.min(1,distance(o,hand)*3):0);else {g.beginPath();g.moveTo(x,y-8);g.lineTo(x+6,y);g.lineTo(x,y+8);g.lineTo(x-6,y);g.closePath();g.fill()}
+   if(matOf(o)>=0)glyph(g,matOf(o),o,x,y,t,hand?.links.includes(o)?Math.min(1,distance(o,hand)*3):0);else {g.beginPath();g.moveTo(x,y-8);g.lineTo(x+6,y);g.lineTo(x,y+8);g.lineTo(x-6,y);g.closePath();g.fill()}
+   if(scene===5&&adventure.touched(o)){g.strokeStyle='#fcdd95';g.beginPath();g.arc(x,y,14,-2.4,-.6);g.stroke()}
    if(hand?.links.includes(o)){g.strokeStyle='#faffdf';g.beginPath();g.arc(x,y,12,0,tau);g.stroke()}
  }
  g.globalAlpha=1;drawTails(g,tails,t,w,h)
@@ -271,10 +282,19 @@ $('mix').onchange=balance
 $('partner').onclick=()=>{$('hero').selectedIndex=hero===5?1:5;setup()}
 if(new URLSearchParams(location.search).get('play')==='duo'){$('scene').selectedIndex=3;$('hero').selectedIndex=1}
 if(new URLSearchParams(location.search).get('play')==='night'){$('scene').selectedIndex=4;$('hero').selectedIndex=5}
+function enterStage(s){end(false);clearBand();adventure.enter(s);field();status();setup()}
+if(formal)$('journey-stage').onchange=e=>enterStage(Number(e.target.value))
 if(formal)$('next-stage').onclick=()=>{
+ if(scene===5){
+   if(!adventure.done)return
+   if(adventure.stage<8)enterStage(adventure.stage+1)
+   else{$('scene').selectedIndex=4;setup()}
+   return
+ }
  $('scene').selectedIndex=scene===1?2:3;setup()
 }
 const query=new URLSearchParams(location.search)
+if(formal&&query.get('play')==='journey')$('scene').selectedIndex=5
 if(query.get('play')==='materials'){
  const pairs=new Map([['threads',[1,5]],['shell',[5,6]],['seeds',[3,7]]])
  const [player,mat]=pairs.get(query.get('pair'))||[4,4]

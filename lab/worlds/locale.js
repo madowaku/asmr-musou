@@ -2,6 +2,7 @@ import {language} from './lang.js'
 export const formal=document.documentElement.dataset.world==='resonance'
 export const en=formal&&language()==='en'
 const text={
+ '響きの冒険へ ↗':'Enter Resonance Adventure ↗','響きの冒険':'Resonance Adventure','旅の行き先':'Destination','次の土地へ':'Travel onward','夜の庭へ':'Visit the Night Garden',
  '‹ 世界を選ぶ':'‹ Choose a world','舞台':'Stage','奏者':'Performer','素材':'Material',
  '響きの庭園':'Resonance Garden','音楽無双':'Music Musou','巨大オルゴール':'Giant Music Box','六人の楽団':'The Ensemble','夜の演奏庭園':'Night Garden',
  '音奏士 · 水晶ベル':'Resonator · Crystal Bell','大剣士 · ハープ':'Slasher · Harp','拳闘士 · マリンバ':'Crusher · Marimba','魔法使い · パイプオルガン':'Caster · Pipe Organ','双剣士 · 音の万華鏡':'Spinner · Kaleidoscope','ローラー · グラスハープ':'Roller · Glass Harp',
