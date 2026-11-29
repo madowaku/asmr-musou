@@ -24,7 +24,7 @@ assert.match(await p.locator('#status').innerText(),/Core released/);await p.cli
 await p.locator('#score summary').click();await p.click('#recall');assert.match(await p.locator('#save-msg').innerText(),/loaded/)
 await p.click('#night-link');await p.click('#night-listen');assert.match(await p.locator('#night-msg').innerText(),/1 playing/)
 assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('resonance.atelier.ensemble.v1'))),score)
-await p.click('#night-listen');await p.click('#world-home');assert.match(await p.locator('h1').innerText(),/Choose/)
+await p.click('#night-listen');await p.click('#world-home');await p.waitForFunction(()=>document.documentElement.lang==='en');assert.match(await p.locator('h1').innerText(),/Choose/)
 await p.click('#language');await p.click('.resonance');await p.waitForFunction(()=>document.querySelector('#guide').textContent.includes('結晶'));assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
 assert.deepEqual(errors,[]);console.log('JA/EN hub, Crunch 8+festival and legacy progress, rampage > boss > ensemble > night, v1 score preserved, no page or HTTP errors')
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1})
