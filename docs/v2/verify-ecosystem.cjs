@@ -49,8 +49,8 @@ async function test(){
    assert.equal(await p.evaluate(()=>localStorage.getItem('asmr-musou.resonance-adventure.v1')),null)
  }
  const prior=await p.evaluate(()=>JSON.parse(localStorage.getItem('resonance.atelier.ensemble.v1')))
- await p.goto(base+2);await p.selectOption('#hero',{index:0})
- const rect=await p.locator('canvas').boundingBox()
+ await p.goto(base+2);await p.locator('#eco-panel').waitFor();await p.selectOption('#hero',{index:0})
+ await p.locator('canvas').scrollIntoViewIfNeeded();const rect=await p.locator('canvas').boundingBox()
  await p.touchscreen.tap(rect.x+rect.width*.23,rect.y+rect.height*.28);await p.click('#souvenir')
  assert.equal(await p.locator('#chairs button').count(),2)
  assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('resonance.atelier.ensemble.v1'))),prior)
@@ -58,7 +58,7 @@ async function test(){
  await p.click('#night-link');await p.click('#night-listen');assert.match(await p.locator('#night-msg').innerText(),/1人/)
  const cd=await p.context().newCDPSession(p)
  for(let stage=0;stage<8;stage++)for(let hero=0;hero<6;hero++){
-   await p.goto(base+(stage+1));await p.selectOption('#hero',{index:hero})
+   await p.goto(base+(stage+1));await p.locator('#eco-panel').waitFor();await p.selectOption('#hero',{index:hero})
    const pad=p.locator('canvas');await pad.scrollIntoViewIfNeeded()
    const r=await pad.boundingBox(),[x,y]=taps[stage]
    const point={x:r.x+x*r.width,y:r.y+y*r.height}
