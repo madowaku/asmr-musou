@@ -67,13 +67,22 @@ export function glyph(g,mat,o,x,y,t,stretch){
  if(mat===7){g.beginPath();g.ellipse(0,0,r*.72,r,-.45,0,tau);g.stroke();for(let j=-1;j<=1;j++)g.fillRect(j*3,-2+j*j,2,4)}
  g.restore()
 }
-export function drawTails(g,effects,t,w,h){
+export function drawTails(g,effects,t,w,h,polished=false){
  for(let i=effects.length-1;i>=0;i--){
    const e=effects[i],age=(t-e.start)/1000
    if(age<0)continue
    if(age>e.life){effects.splice(i,1);continue}
    g.save();g.globalAlpha=Math.max(0,1-age/e.life);g.strokeStyle=ink[e.mat];g.fillStyle=ink[e.mat]
-   if(e.seeds){for(const path of e.seeds){const seg=path.find(s=>age<=s.end);if(!seg)continue
+   if(e.seeds){for(const path of e.seeds){
+     if(polished){
+       const impact=path.findLast(step=>step.end<=age)
+       const elapsed=impact?age-impact.end:Infinity
+       if(elapsed<.18){
+         g.save();g.globalAlpha*=1-elapsed/.18
+         g.beginPath();g.ellipse(impact.x*w,impact.surface*h,3+elapsed*75,2+elapsed*14,0,0,tau);g.stroke();g.restore()
+       }
+     }
+     const seg=path.find(s=>age<=s.end);if(!seg)continue
      const dt=age-seg.t,raw=seg.startX===undefined?e.x+seg.vx*age:seg.startX+seg.vx*dt,x=1-Math.abs(1-((raw%2+2)%2))
      g.beginPath();g.ellipse(x*w,(seg.y+seg.vy*dt+.9*dt*dt)*h,3,4,age*5,0,tau);g.fill()}}
    else if(e.mat===5){for(const sign of [-1,1]){g.beginPath();g.moveTo(e.x*w+sign*21,e.y*h);g.quadraticCurveTo(e.x*w+sign*12,e.y*h+Math.sin(age*45)*12*(1-age),e.x*w+sign*(3+age*8),e.y*h);g.stroke()}}

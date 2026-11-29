@@ -1,5 +1,6 @@
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
 const assert=require('node:assert/strict')
+const {chooseArt}=require('./art-test.cjs')
 async function test(){
  const b=await chromium.launch({channel:'msedge'})
  try{
@@ -40,7 +41,7 @@ async function test(){
  const taps=[[.24,.24],[.23,.28],[.2,.65],[.2,.62],[.2,.65],[.22,.22],[.22,.72],[.27,.3]]
  for(let s=0;s<8;s++){
    await p.goto(base+(s+1));await p.locator('#eco-panel').waitFor()
-   await p.selectOption('#hero',{index:2})
+   await chooseArt(p,'#hero',2)
    const pad=p.locator('canvas');await pad.scrollIntoViewIfNeeded();const r=await pad.boundingBox()
    await p.touchscreen.tap(r.x+taps[s][0]*r.width,r.y+taps[s][1]*r.height)
    console.log('land',s+1,await p.locator('#status').innerText());await p.click('#souvenir',{timeout:2500});assert.equal(await p.locator('#chairs button').count(),1)
@@ -50,7 +51,7 @@ async function test(){
    assert.equal(await p.evaluate(()=>localStorage.getItem('asmr-musou.resonance-adventure.v1')),null)
  }
  const prior=await p.evaluate(()=>JSON.parse(localStorage.getItem('resonance.atelier.ensemble.v1')))
- await p.goto(base+2);await p.locator('#eco-panel').waitFor();await p.selectOption('#hero',{index:0})
+ await p.goto(base+2);await p.locator('#eco-panel').waitFor();await chooseArt(p,'#hero',0)
  await p.locator('canvas').scrollIntoViewIfNeeded();const rect=await p.locator('canvas').boundingBox()
  await p.touchscreen.tap(rect.x+rect.width*.23,rect.y+rect.height*.28);await p.click('#souvenir')
  assert.equal(await p.locator('#chairs button').count(),2)
@@ -59,7 +60,7 @@ async function test(){
  await p.click('#night-link');await p.click('#night-listen');assert.match(await p.locator('#night-msg').innerText(),/1人/)
  const cd=await p.context().newCDPSession(p)
  for(let stage=0;stage<8;stage++)for(let hero=0;hero<6;hero++){
-   await p.goto(base+(stage+1));await p.locator('#eco-panel').waitFor();await p.selectOption('#hero',{index:hero})
+   await p.goto(base+(stage+1));await p.locator('#eco-panel').waitFor();await chooseArt(p,'#hero',hero)
    const pad=p.locator('canvas');await pad.scrollIntoViewIfNeeded()
    const r=await pad.boundingBox(),[x,y]=taps[stage]
    const point={x:r.x+x*r.width,y:r.y+y*r.height}

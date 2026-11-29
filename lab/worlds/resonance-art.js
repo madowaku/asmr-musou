@@ -32,7 +32,7 @@ export function drawMaterialArt(g,material,node,x,y,size,thread){
    return true
  }
  const layer=material===6?(node.layer||0):0
- const diameter=(22+size*16)*(1-layer*.15)
+ const diameter=(24+size*16)*(1-layer*.15)
  g.drawImage(sprite,material%4*cell,Math.floor(material/4)*cell,cell,cell,
    x-diameter/2,y-diameter/2,diameter,diameter)
  return true

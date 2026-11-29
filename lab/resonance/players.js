@@ -1,3 +1,4 @@
+import {playGlow,gestureLight} from '../worlds/performance-light.js'
 import {drawMaterialArt} from '../worlds/resonance-art.js'
 import {ecosystem} from '../worlds/ecosystem.js'
 import {journey} from '../worlds/journey.js'
@@ -14,6 +15,7 @@ let scene=0,hero=0,ctx,audio,muted=false,nodes=[],w,h,side,hand=null,total=0,spi
 let last=0,flipped=-1e5,dir=1,revision=0
 let material=formal?0:-1
 const tails=[]
+let fadingGesture=null
 const materialOnsets=new Map()
 const visit=Number(new URLSearchParams(location.search).get('visit'))-1
 const adventure=formal?journey(en,Number.isInteger(visit)&&visit>=0&&visit<8?visit:-1):null
@@ -39,7 +41,7 @@ function later(fn,ms){const id=setTimeout(()=>{timers.delete(id);fn()},ms);timer
 function clearBand(){resting.clear();loops.clear();refreshChairs();balance();for(const t of timers)clearTimeout(t);timers.clear();for(const b of loopBows.values())b.stop();loopBows.clear()}
 function field(){
  ecology.reset();keepsake=null
- tails.length=0
+ tails.length=0;fadingGesture=null
  if(scene===5){nodes=adventure.nodes();return}
  const amount=[32,96,36,32,22][scene]
  nodes=Array.from({length:amount},(_,i)=>{
@@ -61,6 +63,7 @@ function setup(){
  if(scene===5)$('guide').textContent+='　'+adventure.guide
  else if(material>=0)$('guide').textContent+='　'+(en?materialTips[material]:hints[material])
  $('action').hidden=scene!==2&&scene!==3;$('action').textContent=scene===2?tr('組み直す'):tr('楽団の音を消す');status()
+ if(formal)document.dispatchEvent(new Event('resonance:selection'))
 }
 function refreshChairs(){
  $('keep').disabled=!loops.size
@@ -117,6 +120,7 @@ function release(o,delay=0,chain=true){
      ecology.strike(o,nodes,delay)
      if(mat===0&&hand){hand.bell={hz:scaleHz(Math.round((1-size(o))*6)),x:o.x,y:o.y,at:now()+delay*1000}}
    }
+   if(formal)o.visualAt=now()+delay*1000
    excite(mat,o,hero,tension,layer,delay,materialNote,tails)
    if(scene===5)adventure.resonate(o,(m,n,x,dt,weight)=>materialNote(m,scaleHz(n),x,delay+dt,weight,m===6?1.75:1.2))
    if(mat===6&&layer<2){o.layer=layer+1;o.cool=now()+190;status();return true}
@@ -189,7 +193,7 @@ function inside(o,path){let yes=false;for(let i=0,j=path.length-1;i<path.length;
 function start(e){
  if(hand||scene===2&&total===36)return
  wake();pad.setPointerCapture(e.pointerId);const q=touch(e)
- hand={...q,hero,melody:[],id:e.pointerId,start:now(),moved:now(),links:[],path:[q],events:[],count:0,degree:4,turn:0,lastNote:3,depth:.025,speed:0,recordAt:0}
+ hand={...q,hero,melody:[],id:e.pointerId,start:now(),moved:now(),links:[],path:[q],events:[],count:0,degree:4,turn:0,lastNote:3,depth:.025,speed:0,recordAt:0,trail:[]}
  balance()
  if(enabled()&&ecology.grab(q,nodes,w,h,adventure.stage))return
  if(hero===4){dir=1;spin();hand.timer=setInterval(spin,85)}
@@ -199,6 +203,7 @@ function start(e){
 }
 function end(ok){
  const p=hand;if(!p)return;clearInterval(p.timer)
+ if(formal&&ok&&(p.bow||hero===4&&p.count))fadingGesture={x:p.x,y:p.y,dir,depth:p.depth,points:p.bow?p.trail:null,start:now()}
  if(p.bow){p.bow.stop();capture({type:'stop'})}
  if(ok&&!ecology.adjusting){
    if(hero===4&&p.count>=5){const root=p.lastNote%5;[0,2,4,5].slice(0,p.count>=12?4:3).forEach((d,i)=>note(root+d,.2+.18*i,.43/(1+i*.28),.085+i*.135,5,1.35))}
@@ -228,7 +233,7 @@ function frame(t){
  if(hand?.bow){const p=hand;p.speed*=Math.exp(-dt*5)
    p.depth+=(Math.max(p.force,1-p.speed)-p.depth)*(1-Math.exp(-dt*1.8))
    p.bow.move(p.x,p.y,p.depth,2)
-   if(t-p.recordAt>65){capture({type:'move',x:p.x,y:p.y,depth:p.depth});p.recordAt=t}
+   if(t-p.recordAt>65){if(formal){p.trail.push({x:p.x,y:p.y});if(p.trail.length>15)p.trail.shift()}capture({type:'move',x:p.x,y:p.y,depth:p.depth});p.recordAt=t}
    const o=near(p)[0];if(o&&distance(o,p)<.085&&(matOf(o)!==6||p.depth>=(o.layer||0)*.26)&&t-(p.crushed||0)>175){release(o);p.crushed=t}
  }
  g.lineWidth=1
@@ -245,20 +250,30 @@ function frame(t){
  }
  for(const o of nodes){
    const age=t-o.used
-   if(!available(o)&&age>240)continue
+   const visualAge=t-(o.visualAt??-Infinity)
+   g.globalAlpha=1
+   if(formal)playGlow(g,matOf(o),o.x*w,o.y*h,visualAge)
+   const displayAge=formal&&o.broken?visualAge:age
+   if(!available(o)&&displayAge>240)continue
    const pull=o.pull&&age<240?Math.min(1,age/190):0
    const x=(o.x+(pull?(o.pull.x-o.x)*pull:0))*w,y=(o.y+(pull?(o.pull.y-o.y)*pull:0))*h
-   g.globalAlpha=age<240?Math.max(.05,1-age/240):1;g.fillStyle=palette[o.i%6]
+   g.globalAlpha=displayAge>=0&&displayAge<240?Math.max(.05,1-displayAge/240):1;g.fillStyle=palette[o.i%6]
    const materialId=matOf(o)
    const stretch=hand?.links.includes(o)?Math.min(1,distance(o,hand)*3):0
+   const tremor=formal&&visualAge>=0&&visualAge<190&&materialId===5?.15*Math.sin(visualAge*.10)*(1-visualAge/190):0
    if(materialId>=0){
-     const thread=materialId===5?{half:threadHalf(o),bend:o.bend||0,stretch}:null
+     const thread=materialId===5?{half:threadHalf(o),bend:o.bend||0,stretch:stretch+tremor}:null
      if(!formal||!drawMaterialArt(g,materialId,o,x,y,size(o),thread))glyph(g,materialId,o,x,y,t,stretch)
    }else {g.beginPath();g.moveTo(x,y-8);g.lineTo(x+6,y);g.lineTo(x,y+8);g.lineTo(x-6,y);g.closePath();g.fill()}
    if(scene===5&&adventure.touched(o)){g.strokeStyle='#fcdd95';g.beginPath();g.arc(x,y,14,-2.4,-.6);g.stroke()}
    if(hand?.links.includes(o)){g.strokeStyle='#faffdf';g.beginPath();g.arc(x,y,12,0,tau);g.stroke()}
  }
- g.globalAlpha=1;drawTails(g,tails,t,w,h)
+ g.globalAlpha=1;drawTails(g,tails,t,w,h,formal)
+ if(formal){
+   if(hand?.bow)gestureLight(g,{depth:hand.depth,points:hand.trail},0,w,h)
+   else if(hero===4&&hand?.count)gestureLight(g,{x:hand.x,y:hand.y,dir},(t-hand.start)%650,w,h)
+   else if(fadingGesture)gestureLight(g,fadingGesture,t-fadingGesture.start,w,h)
+ }
  if(hand){const x=hand.x*w,y=hand.y*h;g.strokeStyle=t-flipped<450?'#ffd799':'#c2f2df'
    g.beginPath();g.arc(x,y,17+hand.depth*14,dir*t*.005,dir*t*.005+5);g.stroke()
    if(hero===3||hero===1||hero===0){g.beginPath();hand.path.forEach((q,i)=>i?g.lineTo(q.x*w,q.y*h):g.moveTo(q.x*w,q.y*h));g.stroke()}
@@ -312,7 +327,7 @@ $('night-listen').onclick=()=>{
  clearBand();status()
 }
 $('action').onclick=()=>{end(false);if(scene===3){if(!loops.size||confirm(en?"Clear the current ensemble?":"演奏中の合奏を消しますか？"))clearBand()}else{total=0;field()}status()}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){end(false);stopAudio();ecology.reset();tails.length=0;status()}})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){end(false);stopAudio();ecology.reset();tails.length=0;fadingGesture=null;status()}})
 $('mix').onchange=balance
 $('partner').onclick=()=>{$('hero').selectedIndex=hero===5?1:5;setup()}
 if(new URLSearchParams(location.search).get('play')==='duo'){$('scene').selectedIndex=3;$('hero').selectedIndex=1}

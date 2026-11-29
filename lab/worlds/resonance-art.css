@@ -30,3 +30,40 @@ html[data-world="resonance"] section.night {
   border-radius: 14px;
   color: #fff1d5;
 }
+
+/* Compact controls leave the full width to the instrument. */
+html[data-world="resonance"] [hidden] { display:none !important; }
+html[data-world="resonance"] .choices { margin:5px 0; }
+html[data-world="resonance"] #journey-panel,
+html[data-world="resonance"] #material-label { font-size:.74rem; color:#d8cedf; }
+html[data-world="resonance"] .picker-trigger {
+  display:flex; align-items:center; gap:7px; width:100%; min-height:42px;
+  text-align:left; border-radius:10px; padding:3px 8px 3px 4px; font-size:.83rem;
+}
+.picker-trigger::after { content:'⌄'; margin-left:auto; color:#e9cdab; }
+.picker-thumb {
+  display:block; flex:none; width:32px; height:32px; border-radius:5px;
+  background:#141a2d center 35% / cover no-repeat;
+}
+.picker-thumb.material-thumb {
+  background-image:url(art/materials.webp); background-size:400% 200%;
+}
+.art-picker {
+  width:min(92vw,520px); max-height:85svh; margin:auto; padding:14px;
+  border:1px solid #ac9076; border-radius:20px; color:#f4edf2; background:#1b2036;
+}
+.art-picker::backdrop { background:#070c1ec7; }
+.art-picker h2 { margin:0; color:#ffe6c5; font-size:1.1rem; }
+.picker-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:12px; }
+html[data-world="resonance"] .picker-card {
+  display:grid; align-content:start; gap:5px; border-radius:12px; padding:5px;
+  text-align:left; font-size:.82rem; line-height:1.25;
+}
+.picker-card .picker-thumb { width:100%; height:auto; aspect-ratio:1.6; }
+.picker-card .material-thumb { width:78px; margin:auto; aspect-ratio:1; }
+.picker-card:disabled { opacity:.43; }
+html[data-world="resonance"] .picker-card[aria-pressed="true"] { border-color:#ffdea3; background:#3b314b; }
+.art-picker button:focus-visible,.picker-trigger:focus-visible { outline:2px solid #f5dcad; outline-offset:2px; }
+html[data-world="resonance"] section.night { animation:night-arrival 1.8s ease-out both; }
+@keyframes night-arrival { from { filter:brightness(.45); } to { filter:brightness(1); } }
+@media (prefers-reduced-motion:reduce) { html[data-world="resonance"] section.night { animation:none; } }

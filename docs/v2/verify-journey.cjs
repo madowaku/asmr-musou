@@ -1,5 +1,6 @@
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const assert = require('node:assert/strict')
+const {chooseArt}=require('./art-test.cjs')
 const route = [
  [[.24,.24],[.72,.23],[.32,.59],[.77,.66]], [[.23,.28],[.48,.44],[.76,.57],[.35,.77]],
  [[.2,.65],[.41,.42],[.69,.28],[.77,.68]], [[.2,.62],[.47,.42],[.74,.59],[.47,.78]],
@@ -15,7 +16,7 @@ async function test(){
   const url=(process.argv[2]||'http://127.0.0.1:8788')+'/lab/worlds/resonance.html?play=journey'
   await page.goto(url)
   const menu=page.locator('#journey-stage'),next=page.locator('#next-stage')
-  await menu.waitFor()
+  await page.locator('#journey-stage-picker').waitFor()
   assert.equal(await menu.locator('option:disabled').count(),8)
   const tap=async(x,y)=>{
    const canvas=page.locator('canvas');await canvas.scrollIntoViewIfNeeded();const box=await canvas.boundingBox()
@@ -23,14 +24,14 @@ async function test(){
   }
   for(let stage=0;stage<9;stage++){
    assert.equal(await menu.inputValue(),String(stage))
-   await page.selectOption('#hero',{index:2})
+   await chooseArt(page,'#hero',2)
    if(stage===8&&process.env.JOURNEY_CAPTURE)await page.screenshot({path:process.env.JOURNEY_CAPTURE})
    for(const [group,[x,y]] of route[stage].entries()){
     await tap(x,y)
     if(stage===0&&group===0){
      const partial=await page.locator('#status').innerText()
-     await page.reload();await menu.waitFor();assert.equal(await page.locator('#status').innerText(),partial)
-     await page.selectOption('#hero',{index:2})
+     await page.reload();await page.locator('#journey-stage-picker').waitFor();assert.equal(await page.locator('#status').innerText(),partial)
+     await chooseArt(page,'#hero',2)
     }
    }
    await next.waitFor({timeout:5000})
@@ -39,7 +40,7 @@ async function test(){
    await next.click()
   }
   assert.equal(await page.locator('#scene').evaluate(n=>n.selectedIndex),4)
-  await page.goto(url+'&lang=en');await menu.waitFor();assert.equal(await menu.locator('option:disabled').count(),0)
+  await page.goto(url+'&lang=en');await page.locator('#journey-stage-picker').waitFor();assert.equal(await menu.locator('option:disabled').count(),0)
   assert.match(await menu.locator('option:checked').innerText(),/World Tree Grand Concert/)
   assert.deepEqual(errors,[])
  }finally{await browser.close()}

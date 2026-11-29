@@ -120,12 +120,23 @@ export function journey(en,visit=-1){
      if(stage>=7){for(let j=0;j<45;j++){const x=(j*.618)%1,y=(j*.367+t*.000025)%1;g.fillRect(x,y,.003,.003)}}
    }else if(stage===8&&heard){
      const lit=anchors[8].filter((_,i)=>heard&(1<<i)).length
-     const glow=g.createRadialGradient(.5,.40,.03,.5,.40,.47)
+     const finishAge=encoreUntil?t-(encoreUntil-4850):0
+     const finale=encoreUntil?Math.max(0,1-Math.abs(finishAge-2500)/2500):0
+     const glow=g.createRadialGradient(.5,.40,.03,.5,.40,.47+finale*.21)
      glow.addColorStop(0,'#ffe9a2')
      glow.addColorStop(1,'#ffe9a200')
-     g.fillStyle=glow;g.globalAlpha=.045*lit
+     g.fillStyle=glow;g.globalAlpha=.023*lit+finale*.40
      g.fillRect(0,0,1,1)
+     for(const [i,[x,y]] of anchors[8].entries()){
+       if(!(heard&(1<<i)))continue
+       g.globalAlpha=.16+finale*.42
+       g.strokeStyle=i%2?'#ffcce6':'#b7edff'
+       g.lineWidth=.002
+       path([[.50,.66],[.5+(x-.5)*.53,.50],[x,y]])
+       g.beginPath();g.ellipse(x,y,.009+finale*.009,.008,0,0,Math.PI*2);g.stroke()
+     }
    }
+   g.strokeStyle=line
    for(let group=0;group<anchors[stage].length;group++){
      const [x,y]=anchors[stage][group];g.globalAlpha=heard&(1<<group)?.48:.20;g.lineWidth=.002
      g.beginPath();g.ellipse(x,y,.105,.067,0,0,Math.PI*2);g.stroke()

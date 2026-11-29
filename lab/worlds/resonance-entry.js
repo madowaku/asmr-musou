@@ -1,4 +1,5 @@
 import {en,t} from './locale.js'
+import {installPickers} from './pickers.js'
 const lang=en?'en':'ja'
 document.documentElement.lang=lang
 document.getElementById('journey-door').href='?play=journey&lang='+lang
@@ -10,3 +11,5 @@ if(en){
  document.querySelectorAll('[aria-label]').forEach(el=>el.setAttribute('aria-label',t(el.getAttribute('aria-label'))))
 }
 await import('../resonance/players.js')
+
+installPickers()

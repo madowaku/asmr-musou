@@ -1,5 +1,6 @@
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const assert=require('node:assert/strict')
+const {chooseArt}=require('./art-test.cjs')
 ;(async()=>{const base=process.argv[2]||'http://127.0.0.1:8788',b=await chromium.launch({channel:'msedge'});try{
 const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),errors=[]
 p.on('pageerror',e=>errors.push(String(e)));p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
@@ -14,7 +15,7 @@ assert.deepEqual(content.p.cleared,[1,2,3]);assert.equal(content.p.hero,'roller'
 await p.click('#adventure');await p.click('#hero-confirm');assert([8,9].includes(await p.locator('#stage-cards button').count()));await p.locator('#stage-cards button').first().click();await p.locator('#pause').waitFor()
 await p.evaluate(()=>localStorage.setItem('asmr-crunch-studio-v10',JSON.stringify({cleared:[1,2,3,4],hero:'caster',volume:.57})));await p.reload();assert.equal(await p.evaluate(()=>StudioContent.load().hero),'caster');await p.goto(base+'/?lang=en');await p.click('.resonance');await p.click('a[href*="play=garden"]');await p.locator('#guide').waitFor();await p.waitForFunction(()=>document.getElementById('guide').textContent.includes('Trace'))
 assert.equal(await p.locator('#hero').evaluate(n=>n.selectedIndex),0);assert.equal(await p.locator('#material').evaluate(n=>n.selectedIndex),1);assert(!await p.locator('#mix').isVisible());await p.setViewportSize({width:320,height:640});assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await p.setViewportSize({width:390,height:844})
-const choose=(id,i)=>p.selectOption('#'+id,{index:i})
+const choose=(id,i)=>chooseArt(p,'#'+id,i)
 await choose('scene',1);await choose('hero',4);const cd=await p.context().newCDPSession(p)
 async function touch(kind,x,y){const r=await p.locator('canvas').boundingBox(),s=Math.min(r.width,r.height);await cd.send('Input.dispatchTouchEvent',{type:kind,touchPoints:x==null?[]:[{x:r.x+r.width*.5+x*s,y:r.y+r.height*.47+y*s}]})}
 await touch('touchStart',0,0);await p.waitForTimeout(3800);await touch('touchEnd');await p.click('#next-stage');assert.equal(await p.locator('#scene').evaluate(n=>n.selectedIndex),2)

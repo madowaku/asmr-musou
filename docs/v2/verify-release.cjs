@@ -1,5 +1,6 @@
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
 const assert=require('node:assert/strict')
+const {chooseArt}=require('./art-test.cjs')
 const path=require('node:path')
 async function verify(){
  const base=process.argv[2], browser=await chromium.launch({channel:'msedge'})
@@ -28,7 +29,7 @@ async function verify(){
    if(hero===0&&stage===0){await p.waitForTimeout(700);await capture('CRUNCH')}
   }
   await p.goto(base+'/lab/worlds/resonance.html?play=journey')
-  await p.selectOption('#hero',{index:5});await p.locator('#guide').waitFor()
+  await chooseArt(p,'#hero',5);await p.locator('#guide').waitFor()
   await capture('RESONANCE')
   const metrics=await p.evaluate(async()=>{const times=[];let last=performance.now();while(times.length<90){const t=await new Promise(requestAnimationFrame);times.push(t-last);last=t}return {p95:times.sort((a,b)=>a-b)[85],heap:performance.memory?.usedJSHeapSize}})
   assert.deepEqual(errors,[])
