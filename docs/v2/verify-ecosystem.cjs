@@ -4,6 +4,7 @@ async function test(){
  const b=await chromium.launch({channel:'msedge'})
  try{
  const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+ p.on("dialog",dialog=>dialog.accept())
  const errors=[];p.on('pageerror',e=>errors.push(String(e)))
  const base=(process.argv[2]||'http://127.0.0.1:8788')+'/lab/worlds/resonance.html?play=journey&visit='
  await p.addInitScript(()=>{

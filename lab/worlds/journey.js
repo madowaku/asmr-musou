@@ -90,7 +90,7 @@ export function journey(en,visit=-1){
      g.fillStyle=crown;g.fillRect(0,0,1,.81)
      for(let j=0;j<75;j++){
        const a=j*2.39996,r=Math.sqrt((j+.5)/75),x=.5+.46*r*Math.cos(a),y=.34+.22*r*Math.sin(a)
-       g.fillStyle=j%3===0?'#b0c880':'#679980';g.globalAlpha=.15
+       g.fillStyle=j%3===0?'#b0c880':'#679980';g.globalAlpha=stage===8&&(heard&(1<<(j%8)))?.48:.15
        g.beginPath();g.ellipse(x,y,.038,.017,a,0,Math.PI*2);g.fill()
      }
      g.fillStyle=line;g.globalAlpha=.32

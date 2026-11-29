@@ -24,6 +24,11 @@ const resting=new Set()
 const loops=new Map(), timers=new Set(),loopBows=new Map()
 const clamp=v=>Math.max(0,Math.min(1,v)), now=()=>performance.now()
 function wake(){if(!ctx){ctx=new AudioContext();audio=orchestraSound(ctx);volume()}if(ctx.state!=='running')ctx.resume().catch(()=>{})}
+function stopAudio(){
+ for(const timer of timers)clearTimeout(timer)
+ timers.clear();for(const bow of loopBows.values())bow.stop();loopBows.clear()
+ if(ctx){audio.master.disconnect();ctx.close().catch(()=>{});ctx=null;audio=null}
+}
 function balance(){
  audio?.balance(hero,Boolean(hand),scene===3&&$('mix').selectedIndex===0,resting)
 }
@@ -45,7 +50,7 @@ function field(){
 function resize(){const r=pad.getBoundingClientRect(),d=Math.min(devicePixelRatio,2);w=r.width;h=r.height;side=Math.min(w,h);pad.width=w*d;pad.height=h*d;g.setTransform(d,0,0,d,0,0);if(!nodes.length)field()}
 function setup(){
  end(false);const s=$('scene').selectedIndex
- if(scene!==s){clearBand();total=0;scene=s;field();revision++
+ if(scene!==s){clearBand();stopAudio();total=0;scene=s;field();revision++
    if(formal&&(s===1||s===2)){material=s===1?4:0;$('material').selectedIndex=material+1}
  }
  if(formal){$('eco-panel').hidden=scene!==5;$('journey-door').hidden=scene!==0;$('journey-panel').hidden=scene!==5;$('material-label').hidden=scene===5}
@@ -140,7 +145,7 @@ function loopPhrase(lane){
    else{loopBows.get(lane.hero)?.stop();loopBows.delete(lane.hero)}
  },e.t)
 }
-function updateBand(t){if(scene!==3&&scene!==4)return;for(const lane of loops.values())if(t>=lane.next){loopPhrase(lane);lane.next=t+lane.period}}
+function updateBand(t){if(!audio)return;if(scene!==3&&scene!==4)return;for(const lane of loops.values())if(t>=lane.next){loopPhrase(lane);lane.next=t+lane.period}}
 function spin(){
  const p=hand;if(!p)return
  const o=near(p).find(v=>distance(v,p)<.25+Math.min(.22,p.count*.023));if(!o||!release(o))return
@@ -274,6 +279,7 @@ $('keep').onclick=()=>{
  const t=now()
  const lanes=Array.from(loops.values(),({hero,events,period,next})=>({hero,events,period,wait:Math.max(0,next-t),rest:resting.has(hero)}))
  try{
+   if(localStorage.getItem(slot)!==null&&!confirm(en?"Replace the saved ensemble?":"保存済みの合奏を上書きしますか？"))return
    localStorage.setItem(slot,JSON.stringify({version:1,hero,material,mix:$('mix').selectedIndex,lanes}))
    slotLabel(true);$('save-msg').textContent=lanes.length+tr('人の合奏を保存しました。')
  }catch{$('save-msg').textContent=tr('保存できませんでした。ブラウザの保存設定・空き容量を確認してください。')}
@@ -299,13 +305,13 @@ $('night-listen').onclick=()=>{
  if(!loops.size){openScore();return}
  clearBand();status()
 }
-$('action').onclick=()=>{end(false);if(scene===3)clearBand();else{total=0;field()}status()}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){end(false);clearBand();status();ctx?.suspend()}})
+$('action').onclick=()=>{end(false);if(scene===3){if(!loops.size||confirm(en?"Clear the current ensemble?":"演奏中の合奏を消しますか？"))clearBand()}else{total=0;field()}status()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){end(false);stopAudio();ecology.reset();tails.length=0;status()}})
 $('mix').onchange=balance
 $('partner').onclick=()=>{$('hero').selectedIndex=hero===5?1:5;setup()}
 if(new URLSearchParams(location.search).get('play')==='duo'){$('scene').selectedIndex=3;$('hero').selectedIndex=1}
 if(new URLSearchParams(location.search).get('play')==='night'){$('scene').selectedIndex=4;$('hero').selectedIndex=5}
-function enterStage(s){end(false);clearBand();adventure.enter(s);field();status();setup()}
+function enterStage(s){end(false);clearBand();stopAudio();adventure.enter(s);field();status();setup()}
 if(formal){
  $('eco-toggle').onchange=e=>{
    end(false);ecosystemOn=e.target.checked;ecology.reset()
@@ -314,7 +320,7 @@ if(formal){
  $('souvenir').onclick=()=>{
    if(!keepsake||hand)return
    const take=keepsake,events=take.events
-   $('scene').selectedIndex=3;$('hero').selectedIndex=take.hero;setup()
+   $('scene').selectedIndex=3;$('hero').selectedIndex=take.hero;setup();wake()
    // Load accompaniment into memory; the saved slot changes only on Save.
    let accompaniment=null
    try{const s=JSON.parse(localStorage.getItem(slot));if(validScore(s))accompaniment=s}catch{}
