@@ -1,3 +1,4 @@
+import {ecosystem} from '../worlds/ecosystem.js'
 import {journey} from '../worlds/journey.js'
 import {formal,en,t as tr,materialTips} from '../worlds/locale.js'
 import {size,hints,excite,glyph,drawTails,threadDistance} from './materials.js'
@@ -13,7 +14,11 @@ let last=0,flipped=-1e5,dir=1,revision=0
 let material=formal?0:-1
 const tails=[]
 const materialOnsets=new Map()
-const adventure=formal?journey(en):null
+const visit=Number(new URLSearchParams(location.search).get('visit'))-1
+const adventure=formal?journey(en,Number.isInteger(visit)&&visit>=0&&visit<8?visit:-1):null
+const ecology=ecosystem(materialNote)
+let ecosystemOn=true,keepsake=null
+const enabled=()=>scene===5&&ecosystemOn
 const matOf=o=>scene===5?o.mat:material
 const resting=new Set()
 const loops=new Map(), timers=new Set(),loopBows=new Map()
@@ -27,6 +32,7 @@ $('mute').onclick=()=>{muted=!muted;wake();volume();$('mute').textContent=muted?
 function later(fn,ms){const id=setTimeout(()=>{timers.delete(id);fn()},ms);timers.add(id)}
 function clearBand(){resting.clear();loops.clear();refreshChairs();balance();for(const t of timers)clearTimeout(t);timers.clear();for(const b of loopBows.values())b.stop();loopBows.clear()}
 function field(){
+ ecology.reset();keepsake=null
  tails.length=0
  if(scene===5){nodes=adventure.nodes();return}
  const amount=[32,96,36,32,22][scene]
@@ -42,7 +48,7 @@ function setup(){
  if(scene!==s){clearBand();total=0;scene=s;field();revision++
    if(formal&&(s===1||s===2)){material=s===1?4:0;$('material').selectedIndex=material+1}
  }
- if(formal){$('journey-door').hidden=scene!==0;$('journey-panel').hidden=scene!==5;$('material-label').hidden=scene===5}
+ if(formal){$('eco-panel').hidden=scene!==5;$('journey-door').hidden=scene!==0;$('journey-panel').hidden=scene!==5;$('material-label').hidden=scene===5}
  hero=$('hero').selectedIndex;volume();balance()
  $('night-panel').hidden=scene!==4;$('mix-panel').hidden=scene!==3;$('partner').textContent=hero===5?'大剣士へ':'ローラーへ';pad.parentElement.classList.toggle('night',scene===4)
  $('guide').textContent=guides[hero]+(scene===3?tr('　一節ずつ奏者を替えると重なります。'):'')
@@ -73,6 +79,7 @@ function refreshChairs(){
 }
 function status(){
  if(formal){
+   $('souvenir').disabled=!keepsake||Boolean(hand)
    const next=$('next-stage')
    next.hidden=!((scene===5&&adventure.done)||(scene===1&&total>=32)||(scene===2&&total===36))
    next.textContent=scene===5?tr(adventure.stage===8?'夜の庭へ':'次の土地へ'):scene===1?tr('巨大オルゴールへ'):tr('楽団で奏でる')
@@ -100,6 +107,10 @@ function release(o,delay=0,chain=true){
  if(mat>=0){
    const tension=hand?Math.min(1,Math.hypot(hand.x-o.x,hand.y-o.y)*3):0
    const layer=o.layer||0
+   if(enabled()){
+     ecology.strike(o,nodes,delay)
+     if(mat===0&&hand){hand.bell={hz:scaleHz(Math.round((1-size(o))*6)),x:o.x,y:o.y,at:now()+delay*1000}}
+   }
    excite(mat,o,hero,tension,layer,delay,materialNote,tails)
    if(scene===5)adventure.resonate(o,(m,n,x,dt,weight)=>materialNote(m,scaleHz(n),x,delay+dt,weight,m===6?1.75:1.2))
    if(mat===6&&layer<2){o.layer=layer+1;o.cool=now()+190;status();return true}
@@ -113,9 +124,12 @@ function release(o,delay=0,chain=true){
  return true}
 const distance=(a,b)=>Math.hypot((a.x-b.x)*w,(a.y-b.y)*h)/side
 function near(p){return nodes.filter(available).sort((a,b)=>distance(a,p)-distance(b,p))}
-function capture(e){if(scene===3&&hand&&hand.events.length<800)hand.events.push({...e,t:now()-hand.start+(e.delay||0)*1000})}
+function capture(e){
+ const take=hand||(scene===5&&keepsake?.hero===hero?keepsake:null)
+ if((scene===3||scene===5)&&take&&take.events.length<800)take.events.push({...e,t:now()-take.start+(e.delay||0)*1000})
+}
 function note(n,x,weight=1,delay=0,kind=hero,duration){
- const hz=scaleHz(n);audio.note(kind,hz,x,weight,delay,duration);capture({type:'note',kind,hz,x,weight,delay,duration})
+ const hz=scaleHz(n);if(enabled()&&hand&&adventure.stage===0){hand.melody.push({hz,x,y:hand.y,at:now()+delay*1000});if(hand.melody.length>4)hand.melody.shift()}audio.note(kind,hz,x,weight,delay,duration);capture({type:'note',kind,hz,x,weight,delay,duration})
 }
 function loopPhrase(lane){
  for(const e of lane.events)later(()=>{
@@ -139,6 +153,7 @@ function spin(){
 }
 function touch(e){const b=pad.getBoundingClientRect();return {x:clamp((e.clientX-b.left)/w),y:clamp((e.clientY-b.top)/h),force:e.pressure===.5?0:e.pressure}}
 function trace(q){
+ if(enabled()&&ecology.adjusting){ecology.tune(q,w,h);Object.assign(hand,q);return}
  const p=hand,dx=q.x-p.x,dy=q.y-p.y,dt=Math.max(.012,(now()-p.moved)/1000)
  if(hero===4){
    const ax=(p.x-.5)*w,ay=(p.y-.47)*h
@@ -168,8 +183,9 @@ function inside(o,path){let yes=false;for(let i=0,j=path.length-1;i<path.length;
 function start(e){
  if(hand||scene===2&&total===36)return
  wake();pad.setPointerCapture(e.pointerId);const q=touch(e)
- hand={...q,id:e.pointerId,start:now(),moved:now(),links:[],path:[q],events:[],count:0,degree:4,turn:0,lastNote:3,depth:.025,speed:0,recordAt:0}
+ hand={...q,hero,melody:[],id:e.pointerId,start:now(),moved:now(),links:[],path:[q],events:[],count:0,degree:4,turn:0,lastNote:3,depth:.025,speed:0,recordAt:0}
  balance()
+ if(enabled()&&ecology.grab(q,nodes,w,h,adventure.stage))return
  if(hero===4){dir=1;spin();hand.timer=setInterval(spin,85)}
  else if(hero===5){hand.bow=glass(ctx,audio.input,q.x,q.y,2,true);capture({type:'start',...q})}
  else if(hero===2){const root=near(q)[0];if(root&&distance(root,q)<.14)near(root).filter(o=>distance(o,root)<.25).slice(0,scene===1?7:4).forEach((o,i)=>{if(release(o,i*.109))note(o.n,o.x,1/(1+i*.13),i*.109)})}
@@ -178,7 +194,7 @@ function start(e){
 function end(ok){
  const p=hand;if(!p)return;clearInterval(p.timer)
  if(p.bow){p.bow.stop();capture({type:'stop'})}
- if(ok){
+ if(ok&&!ecology.adjusting){
    if(hero===4&&p.count>=5){const root=p.lastNote%5;[0,2,4,5].slice(0,p.count>=12?4:3).forEach((d,i)=>note(root+d,.2+.18*i,.43/(1+i*.28),.085+i*.135,5,1.35))}
    if(hero===5){const f=pitch(p.x,2);[1,1.5,2].forEach((ratio,i)=>{const hz=f*ratio,weight=(.25+.13*p.depth)/(1+i*.45);audio.note(5,hz,p.x,weight,i*.035,.72);capture({type:'note',kind:5,hz,x:p.x,weight,delay:i*.035,duration:.72})})}
    if(hero===0||hero===1)p.links.forEach((o,i)=>{if(release(o,i*Math.min(.093,1.35/p.links.length)))note(hero===1?Math.floor(p.links[0].x*4)+8-Math.abs(i%16-8):o.n,o.x,.94,i*Math.min(.093,1.35/p.links.length))})
@@ -189,13 +205,20 @@ function end(ok){
      const period=Math.max(2600,now()-p.start+1050,...p.events.map(e=>e.t+650))
      resting.delete(hero);loops.set(hero,{hero,events:p.events,period,next:now()+750});refreshChairs()}
  }
- hand=null;balance();status()
+ if(ok&&scene===5){
+   if(enabled()&&p.bell)ecology.echo(p.melody.length?p.melody:[p.bell],nodes)
+   if(p.events.length){
+     if(p.bow&&!p.events.some(e=>e.type==='stop'))p.events.push({type:'stop',t:now()-p.start})
+     keepsake=p
+   }
+ }
+ ecology.drop();hand=null;balance();status()
 }
 function frame(t){
  for(const bucket of materialOnsets.keys())if(bucket<Math.floor(t/36))materialOnsets.delete(bucket)
  updateBand(t);const dt=Math.min(.08,Math.max(0,(t-last)/1000));last=t;g.clearRect(0,0,w,h)
  if(formal)$('next-stage').disabled=scene===5&&t<adventure.encoreUntil
- if(scene===5){adventure.landscape(g,w,h,t);for(const o of nodes)adventure.move(o,t)}
+ if(scene===5){adventure.landscape(g,w,h,t);for(const o of nodes)adventure.move(o,t);if(enabled())ecology.frame(g,nodes,ecology.adjusting?null:hand,t,w,h,adventure.stage)}
  if(hand?.bow){const p=hand;p.speed*=Math.exp(-dt*5)
    p.depth+=(Math.max(p.force,1-p.speed)-p.depth)*(1-Math.exp(-dt*1.8))
    p.bow.move(p.x,p.y,p.depth,2)
@@ -210,7 +233,7 @@ function frame(t){
      g.beginPath();g.moveTo(x,h*.2+bend);g.lineTo(x,h*.82-bend*.3);g.stroke()}
    g.lineWidth=1
  }
- if(scene===5?(adventure.stage===7||adventure.stage===8):material===7){
+ if(scene===5?(!enabled()&&(adventure.stage===7||adventure.stage===8)):material===7){
    g.strokeStyle='#bfcc8d78'
    for(const rail of [.54,.73])for(let i=0;i<=4;i++){g.beginPath();g.moveTo(Math.max(0,i/4-.052)*w,rail*h);g.lineTo(Math.min(1,i/4+.052)*w,rail*h);g.stroke()}
  }
@@ -283,6 +306,30 @@ $('partner').onclick=()=>{$('hero').selectedIndex=hero===5?1:5;setup()}
 if(new URLSearchParams(location.search).get('play')==='duo'){$('scene').selectedIndex=3;$('hero').selectedIndex=1}
 if(new URLSearchParams(location.search).get('play')==='night'){$('scene').selectedIndex=4;$('hero').selectedIndex=5}
 function enterStage(s){end(false);clearBand();adventure.enter(s);field();status();setup()}
+if(formal){
+ $('eco-toggle').onchange=e=>{
+   end(false);ecosystemOn=e.target.checked;ecology.reset()
+   for(const o of nodes)for(const key of ['ecoRails','half','bend','tuned','bloom'])delete o[key]
+ }
+ $('souvenir').onclick=()=>{
+   if(!keepsake||hand)return
+   const take=keepsake,events=take.events
+   $('scene').selectedIndex=3;$('hero').selectedIndex=take.hero;setup()
+   // Load accompaniment into memory; the saved slot changes only on Save.
+   let accompaniment=null
+   try{const s=JSON.parse(localStorage.getItem(slot));if(validScore(s))accompaniment=s}catch{}
+   if(accompaniment){
+     const first=Math.min(...accompaniment.lanes.map(l=>l.wait))
+     for(const lane of accompaniment.lanes){
+       if(lane.hero===take.hero)continue
+       loops.set(lane.hero,{hero:lane.hero,events:lane.events,period:lane.period,next:now()+400+lane.wait-first})
+       if(lane.rest)resting.add(lane.hero)
+     }
+   }
+   loops.set(take.hero,{hero:take.hero,events,period:Math.max(2600,...events.map(e=>e.t+1050)),next:now()+400})
+   refreshChairs();balance();status()
+ }
+}
 if(formal)$('journey-stage').onchange=e=>enterStage(Number(e.target.value))
 if(formal)$('next-stage').onclick=()=>{
  if(scene===5){

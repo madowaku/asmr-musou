@@ -20,18 +20,18 @@ const replies=[
 const slot='asmr-musou.resonance-adventure.v1'
 const full=s=>s===8?255:15
 const bits=n=>n.toString(2).replaceAll('0','').length
-export function journey(en){
+export function journey(en,visit=-1){
  let masks=Array(9).fill(0),stage=0,heard=0,played=0,encoreUntil=0
  const touches=Array(9).fill(0)
  try{
-   const data=JSON.parse(localStorage.getItem(slot))
+   const data=visit<0?JSON.parse(localStorage.getItem(slot)):null
    if(Array.isArray(data?.masks))for(let s=0;s<9;s++){
      if(s&&masks[s-1]!==full(s-1))break
      const m=data.masks[s];if(Number.isInteger(m)&&m>=0&&m<=full(s))masks[s]=m
      const hits=data.touches?.[s];if(Number.isInteger(hits)&&hits>=0&&hits<=0xffffff)touches[s]=hits
    }
  }catch{}
- const unlocked=s=>s===0||masks[s-1]===full(s-1)
+ const unlocked=s=>s===8?masks.slice(0,8).every((m,i)=>m===full(i)):(visit>=0&&s>=0&&s<8)||s===0||masks[s-1]===full(s-1)
  const name=s=>names[s][en?1:0]
  const menu=document.getElementById('journey-stage')
  function menus(){
@@ -46,7 +46,7 @@ export function journey(en){
    stage=s;const replay=masks[s]===full(s);heard=replay?0:masks[s];played=replay?0:touches[s];encoreUntil=0;menus()
  }
  const firstNew=masks.findIndex((m,s)=>m!==full(s))
- enter(firstNew<0?8:firstNew)
+ enter(visit>=0?visit:firstNew<0?8:firstNew)
  function nodes(){
    return anchors[stage].flatMap(([cx,cy],group)=>Array.from({length:3},(_,j)=>{
      const x=cx+(j-1)*.066,y=cy+Math.sin(j*2+group)*.035
@@ -59,7 +59,7 @@ export function journey(en){
    played|=1<<o.i;touches[stage]|=1<<o.i
    const awakened=stage===8||bits((played>>(o.group*3))&7)>=2
    if(awakened){heard|=flag;masks[stage]|=flag;menus()}
-   try{localStorage.setItem(slot,JSON.stringify({masks,touches}))}catch{}
+   try{if(visit<0)localStorage.setItem(slot,JSON.stringify({masks,touches}))}catch{}
    if(!awakened)return
    const voices=bits(heard)
    const [intervals,gap]=replies[stage]
