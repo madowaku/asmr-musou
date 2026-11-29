@@ -1,0 +1,32 @@
+html[data-world="resonance"] body {
+  background: radial-gradient(ellipse at top, #282741, #10152a 58%, #0c1120);
+  color: #f4edf2;
+}
+html[data-world="resonance"] h1 { color: #fff0db; letter-spacing: -.01em; }
+html[data-world="resonance"] select,
+html[data-world="resonance"] button {
+  background: #222539;
+  border-color: #9b806c;
+  min-height: 36px;
+}
+html[data-world="resonance"] section {
+  border-color: #b59675;
+  box-shadow: 0 0 0 3px #c7a07824, 0 12px 26px #080d1b9c;
+  background: linear-gradient(#12152b42, #0d162c64), url(art/garden.webp) center 52% / cover;
+}
+html[data-world="resonance"] section.music-box {
+  background: linear-gradient(#15142d38, #10172578), url(art/music-box.webp) center / cover;
+}
+html[data-world="resonance"] section.night {
+  background: linear-gradient(#10152e90, #0b1424a8), url(art/garden.webp) center 52% / cover;
+}
+#status {
+  left: 50%;
+  width: max-content;
+  max-width: 95%;
+  translate: -50%;
+  padding: 3px 10px;
+  background: #101629df;
+  border-radius: 14px;
+  color: #fff1d5;
+}

@@ -1,3 +1,4 @@
+import {drawLandArt} from './resonance-art.js'
 const names=[
  ['水晶鐘の森','Crystal Bell Forest'],['水琴窟の洞窟','Water Chime Cavern'],['オルゴール鉱山','Music Box Mine'],['音花の草原','Harpflower Meadow'],
  ['音泡の空','Bubble Sky'],['音糸の峡谷','Melody Thread Canyon'],['響貝の海底','Echo Shell Seabed'],['星種の大樹','Star Seed Tree'],['世界樹の大演奏会','World Tree Grand Concert']
@@ -81,40 +82,50 @@ export function journey(en,visit=-1){
  function landscape(g,w,h,t){
    const [sky,base,line]=palettes[stage];g.save();g.scale(w,h)
    const grad=g.createLinearGradient(0,0,0,1);grad.addColorStop(0,sky);grad.addColorStop(1,base);g.fillStyle=grad;g.fillRect(0,0,1,1)
+   const hasArt=drawLandArt(g,stage,w,h)
    g.strokeStyle=line;g.fillStyle=line;g.lineWidth=.004;g.globalAlpha=.26
    const path=(pts,fill=false)=>{g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));if(fill){g.closePath();g.fill()}else g.stroke()}
-   if(stage===7||stage===8){
-     // Layer the distant canopy, then paint branches over it.
-     const crown=g.createRadialGradient(.5,.32,0,.5,.32,.58)
-     crown.addColorStop(0,stage===8?'#a1b878':'#648376');crown.addColorStop(1,'#25445700')
-     g.fillStyle=crown;g.fillRect(0,0,1,.81)
-     for(let j=0;j<75;j++){
-       const a=j*2.39996,r=Math.sqrt((j+.5)/75),x=.5+.46*r*Math.cos(a),y=.34+.22*r*Math.sin(a)
-       g.fillStyle=j%3===0?'#b0c880':'#679980';g.globalAlpha=stage===8&&(heard&(1<<(j%8)))?.48:.15
-       g.beginPath();g.ellipse(x,y,.038,.017,a,0,Math.PI*2);g.fill()
+   if(!hasArt){
+     if(stage===7||stage===8){
+       // Layer the distant canopy, then paint branches over it.
+       const crown=g.createRadialGradient(.5,.32,0,.5,.32,.58)
+       crown.addColorStop(0,stage===8?'#a1b878':'#648376');crown.addColorStop(1,'#25445700')
+       g.fillStyle=crown;g.fillRect(0,0,1,.81)
+       for(let j=0;j<75;j++){
+         const a=j*2.39996,r=Math.sqrt((j+.5)/75),x=.5+.46*r*Math.cos(a),y=.34+.22*r*Math.sin(a)
+         g.fillStyle=j%3===0?'#b0c880':'#679980';g.globalAlpha=stage===8&&(heard&(1<<(j%8)))?.48:.15
+         g.beginPath();g.ellipse(x,y,.038,.017,a,0,Math.PI*2);g.fill()
+       }
+       g.fillStyle=line;g.globalAlpha=.32
      }
-     g.fillStyle=line;g.globalAlpha=.32
-   }
-   if([0,7,8].includes(stage)){
-     for(const root of stage===0?[.14,.46,.82]:[.5]){
-       const wide=stage===0?.045:.09;path([[root-wide,1],[root-.015,.6],[root-.03,.35],[root+.02,.53],[root+wide,1]],true)
-       for(const [i,[x,y]] of anchors[stage].entries()){path([[root,.65],[root+(x-root)*.44,.49],[x,y-.05]]);if(stage===8&&i===6)path([[root,.84],[x,.79],[.16,.86]])}
+     if([0,7,8].includes(stage)){
+       for(const root of stage===0?[.14,.46,.82]:[.5]){
+         const wide=stage===0?.045:.09;path([[root-wide,1],[root-.015,.6],[root-.03,.35],[root+.02,.53],[root+wide,1]],true)
+         for(const [i,[x,y]] of anchors[stage].entries()){path([[root,.65],[root+(x-root)*.44,.49],[x,y-.05]]);if(stage===8&&i===6)path([[root,.84],[x,.79],[.16,.86]])}
+       }
+     }else if([1,2,5].includes(stage)){
+       for(let i=0;i<8;i++){const x=i/7,drop=.08+.14*(.5+.5*Math.sin(i*8));path([[x-.11,0],[x,drop],[x+.11,0]],true)}
+       path([[0,.24],[.21,.53],[.09,.84],[.26,1],[0,1]],true);path([[1,.17],[.82,.38],[.92,.69],[.78,1],[1,1]],true)
+     }else if(stage===3||stage===6){
+       for(let i=0;i<55;i++){const x=i/54,top=.77+.12*Math.sin(x*8);g.beginPath();g.moveTo(x,1);g.quadraticCurveTo(x+.035,.84,x+Math.sin(t*.0005+i)*.023,top);g.stroke()}
+     }else{
+       for(let i=0;i<10;i++){const x=(i*.31)%1,y=.15+(i*.193)%.6;g.beginPath();g.ellipse(x,y,.09,.022,0,0,Math.PI*2);g.fill()}
      }
-   }else if([1,2,5].includes(stage)){
-     for(let i=0;i<8;i++){const x=i/7,drop=.08+.14*(.5+.5*Math.sin(i*8));path([[x-.11,0],[x,drop],[x+.11,0]],true)}
-     path([[0,.24],[.21,.53],[.09,.84],[.26,1],[0,1]],true);path([[1,.17],[.82,.38],[.92,.69],[.78,1],[1,1]],true)
-   }else if(stage===3||stage===6){
-     for(let i=0;i<55;i++){const x=i/54,top=.77+.12*Math.sin(x*8);g.beginPath();g.moveTo(x,1);g.quadraticCurveTo(x+.035,.84,x+Math.sin(t*.0005+i)*.023,top);g.stroke()}
-   }else{
-     for(let i=0;i<10;i++){const x=(i*.31)%1,y=.15+(i*.193)%.6;g.beginPath();g.ellipse(x,y,.09,.022,0,0,Math.PI*2);g.fill()}
+     if(stage===0){for(const [x,y] of anchors[stage])for(let i=-1;i<=1;i++)path([[x+i*.067,y-.18],[x+i*.067+.008*Math.sin(t*.001+i),y-.015]])}
+     if(stage===1){for(let j=0;j<4;j++){const x=(j+.45)/4;g.beginPath();g.ellipse(x,.9,.035+.016*Math.sin(t*.002+j),.008,0,0,Math.PI*2);g.stroke()}}
+     if(stage===2){for(let j=0;j<9;j++){const x=j/8,y=.85+.04*Math.sin(j);path([[x-.04,.97],[x-.025,y],[x,y-.055],[x+.035,.97]],true)}path([[0,.72],[.45,.61],[1,.7]]);path([[0,.74],[.45,.63],[1,.72]])}
+     if(stage===3){for(const [x,y] of anchors[stage])for(let j=-1;j<=1;j++)path([[x+j*.04,y+.18],[x+j*.056,y+.08],[x+j*.066,y+.025]])}
+     if(stage===5){for(const [x,y] of anchors[stage]){g.beginPath();g.moveTo(0,y-.055);g.quadraticCurveTo(x,y+.07,1,y-.045);g.stroke()}}
+     if(stage===6){for(let j=0;j<9;j++)path([[j/8,0],[j/8-.16+.03*Math.sin(t*.00035+j),.65],[j/8-.11,.65]],true)}
+     if(stage>=7){for(let j=0;j<45;j++){const x=(j*.618)%1,y=(j*.367+t*.000025)%1;g.fillRect(x,y,.003,.003)}}
+   }else if(stage===8&&heard){
+     const lit=anchors[8].filter((_,i)=>heard&(1<<i)).length
+     const glow=g.createRadialGradient(.5,.40,.03,.5,.40,.47)
+     glow.addColorStop(0,'#ffe9a2')
+     glow.addColorStop(1,'#ffe9a200')
+     g.fillStyle=glow;g.globalAlpha=.045*lit
+     g.fillRect(0,0,1,1)
    }
-   if(stage===0){for(const [x,y] of anchors[stage])for(let i=-1;i<=1;i++)path([[x+i*.067,y-.18],[x+i*.067+.008*Math.sin(t*.001+i),y-.015]])}
-   if(stage===1){for(let j=0;j<4;j++){const x=(j+.45)/4;g.beginPath();g.ellipse(x,.9,.035+.016*Math.sin(t*.002+j),.008,0,0,Math.PI*2);g.stroke()}}
-   if(stage===2){for(let j=0;j<9;j++){const x=j/8,y=.85+.04*Math.sin(j);path([[x-.04,.97],[x-.025,y],[x,y-.055],[x+.035,.97]],true)}path([[0,.72],[.45,.61],[1,.7]]);path([[0,.74],[.45,.63],[1,.72]])}
-   if(stage===3){for(const [x,y] of anchors[stage])for(let j=-1;j<=1;j++)path([[x+j*.04,y+.18],[x+j*.056,y+.08],[x+j*.066,y+.025]])}
-   if(stage===5){for(const [x,y] of anchors[stage]){g.beginPath();g.moveTo(0,y-.055);g.quadraticCurveTo(x,y+.07,1,y-.045);g.stroke()}}
-   if(stage===6){for(let j=0;j<9;j++)path([[j/8,0],[j/8-.16+.03*Math.sin(t*.00035+j),.65],[j/8-.11,.65]],true)}
-   if(stage>=7){for(let j=0;j<45;j++){const x=(j*.618)%1,y=(j*.367+t*.000025)%1;g.fillRect(x,y,.003,.003)}}
    for(let group=0;group<anchors[stage].length;group++){
      const [x,y]=anchors[stage][group];g.globalAlpha=heard&(1<<group)?.48:.20;g.lineWidth=.002
      g.beginPath();g.ellipse(x,y,.105,.067,0,0,Math.PI*2);g.stroke()

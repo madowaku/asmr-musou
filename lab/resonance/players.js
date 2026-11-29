@@ -1,7 +1,8 @@
+import {drawMaterialArt} from '../worlds/resonance-art.js'
 import {ecosystem} from '../worlds/ecosystem.js'
 import {journey} from '../worlds/journey.js'
 import {formal,en,t as tr,materialTips} from '../worlds/locale.js'
-import {size,hints,excite,glyph,drawTails,threadDistance} from './materials.js'
+import {size,hints,excite,glyph,drawTails,threadHalf,threadDistance} from './materials.js'
 import {validScore} from './score.js'
 import {orchestraSound,scaleHz} from './orchestra-sound.js'
 import {glass,pitch} from './glass.js'
@@ -55,7 +56,7 @@ function setup(){
  }
  if(formal){$('eco-panel').hidden=scene!==5;$('journey-door').hidden=scene!==0;$('journey-panel').hidden=scene!==5;$('material-label').hidden=scene===5}
  hero=$('hero').selectedIndex;volume();balance()
- $('night-panel').hidden=scene!==4;$('mix-panel').hidden=scene!==3;$('partner').textContent=hero===5?'大剣士へ':'ローラーへ';pad.parentElement.classList.toggle('night',scene===4)
+ $('night-panel').hidden=scene!==4;$('mix-panel').hidden=scene!==3;$('partner').textContent=hero===5?'大剣士へ':'ローラーへ';pad.parentElement.classList.toggle('night',scene===4);pad.parentElement.classList.toggle('music-box',scene===2)
  $('guide').textContent=guides[hero]+(scene===3?tr('　一節ずつ奏者を替えると重なります。'):'')
  if(scene===5)$('guide').textContent+='　'+adventure.guide
  else if(material>=0)$('guide').textContent+='　'+(en?materialTips[material]:hints[material])
@@ -248,7 +249,12 @@ function frame(t){
    const pull=o.pull&&age<240?Math.min(1,age/190):0
    const x=(o.x+(pull?(o.pull.x-o.x)*pull:0))*w,y=(o.y+(pull?(o.pull.y-o.y)*pull:0))*h
    g.globalAlpha=age<240?Math.max(.05,1-age/240):1;g.fillStyle=palette[o.i%6]
-   if(matOf(o)>=0)glyph(g,matOf(o),o,x,y,t,hand?.links.includes(o)?Math.min(1,distance(o,hand)*3):0);else {g.beginPath();g.moveTo(x,y-8);g.lineTo(x+6,y);g.lineTo(x,y+8);g.lineTo(x-6,y);g.closePath();g.fill()}
+   const materialId=matOf(o)
+   const stretch=hand?.links.includes(o)?Math.min(1,distance(o,hand)*3):0
+   if(materialId>=0){
+     const thread=materialId===5?{half:threadHalf(o),bend:o.bend||0,stretch}:null
+     if(!formal||!drawMaterialArt(g,materialId,o,x,y,size(o),thread))glyph(g,materialId,o,x,y,t,stretch)
+   }else {g.beginPath();g.moveTo(x,y-8);g.lineTo(x+6,y);g.lineTo(x,y+8);g.lineTo(x-6,y);g.closePath();g.fill()}
    if(scene===5&&adventure.touched(o)){g.strokeStyle='#fcdd95';g.beginPath();g.arc(x,y,14,-2.4,-.6);g.stroke()}
    if(hand?.links.includes(o)){g.strokeStyle='#faffdf';g.beginPath();g.arc(x,y,12,0,tau);g.stroke()}
  }
