@@ -1,14 +1,15 @@
+import {formal,en,t as tr,materialTips} from '../worlds/locale.js'
 import {size,hints,excite,glyph,drawTails,threadDistance} from './materials.js'
 import {validScore} from './score.js'
 import {orchestraSound,scaleHz} from './orchestra-sound.js'
 import {glass,pitch} from './glass.js'
 const $=id=>document.getElementById(id),pad=$('pad'),g=pad.getContext('2d'),tau=2*Math.PI
 const palette=['#a1edf5','#e7c68e','#bd916f','#d0baff','#a1dbc7','#b7c8f7']
-const guides=['結晶をつないで離すと、指の順にベルが響きます。','弦を横切って一振り。指を離すと、ハープが流れます。','素材をタップ。マリンバの音が近くの素材へ跳ねます。','光をなぞって集め、輪を描いて離すとパイプの和音になります。','長押しで吸い込み。庭の中心を回り、向きを返すと旋律も折り返します。','横は音程、縦は素材。ゆっくり押し込んでから離すと和音が残ります。']
-const stageNames=['外殻','内層','共鳴核']
+const guides=[tr('結晶をつないで離すと、指の順にベルが響きます。'),tr('弦を横切って一振り。指を離すと、ハープが流れます。'),tr('素材をタップ。マリンバの音が近くの素材へ跳ねます。'),tr('光をなぞって集め、輪を描いて離すとパイプの和音になります。'),tr('長押しで吸い込み。庭の中心を回り、向きを返すと旋律も折り返します。'),tr('横は音程、縦は素材。ゆっくり押し込んでから離すと和音が残ります。')]
+const stageNames=[tr('外殻'),tr('内層'),tr('共鳴核')]
 let scene=0,hero=0,ctx,audio,muted=false,nodes=[],w,h,side,hand=null,total=0,spinTotal=0
 let last=0,flipped=-1e5,dir=1,revision=0
-let material=-1
+let material=formal?0:-1
 const tails=[]
 const materialOnsets=new Map()
 const resting=new Set()
@@ -19,7 +20,7 @@ function balance(){
  audio?.balance(hero,Boolean(hand),scene===3&&$('mix').selectedIndex===0,resting)
 }
 function volume(){if(audio)audio.master.gain.setTargetAtTime(muted?0:scene===4?.31:.62,ctx.currentTime,.03)}
-$('mute').onclick=()=>{muted=!muted;wake();volume();$('mute').textContent=muted?'音 OFF':'音 ON';$('mute').setAttribute('aria-pressed',String(muted))}
+$('mute').onclick=()=>{muted=!muted;wake();volume();$('mute').textContent=muted?tr('音 OFF'):tr('音 ON');$('mute').setAttribute('aria-pressed',String(muted))}
 function later(fn,ms){const id=setTimeout(()=>{timers.delete(id);fn()},ms);timers.add(id)}
 function clearBand(){resting.clear();loops.clear();refreshChairs();balance();for(const t of timers)clearTimeout(t);timers.clear();for(const b of loopBows.values())b.stop();loopBows.clear()}
 function field(){
@@ -34,12 +35,14 @@ function field(){
 function resize(){const r=pad.getBoundingClientRect(),d=Math.min(devicePixelRatio,2);w=r.width;h=r.height;side=Math.min(w,h);pad.width=w*d;pad.height=h*d;g.setTransform(d,0,0,d,0,0);if(!nodes.length)field()}
 function setup(){
  end(false);const s=$('scene').selectedIndex
- if(scene!==s){clearBand();total=0;scene=s;field();revision++}
+ if(scene!==s){clearBand();total=0;scene=s;field();revision++
+   if(formal&&(s===1||s===2)){material=s===1?4:0;$('material').selectedIndex=material+1}
+ }
  hero=$('hero').selectedIndex;volume();balance()
  $('night-panel').hidden=scene!==4;$('mix-panel').hidden=scene!==3;$('partner').textContent=hero===5?'大剣士へ':'ローラーへ';pad.parentElement.classList.toggle('night',scene===4)
- $('guide').textContent=guides[hero]+(scene===3?'　一節ずつ奏者を替えると重なります。':'')
- if(material>=0)$('guide').textContent+='　'+hints[material]
- $('action').hidden=scene!==2&&scene!==3;$('action').textContent=scene===2?'組み直す':'楽団の音を消す';status()
+ $('guide').textContent=guides[hero]+(scene===3?tr('　一節ずつ奏者を替えると重なります。'):'')
+ if(material>=0)$('guide').textContent+='　'+(en?materialTips[material]:hints[material])
+ $('action').hidden=scene!==2&&scene!==3;$('action').textContent=scene===2?tr('組み直す'):tr('楽団の音を消す');status()
 }
 function refreshChairs(){
  $('keep').disabled=!loops.size
@@ -52,24 +55,29 @@ function refreshChairs(){
    const name=$('hero').options[id].text.split(' · ')[1]
    if(!button){
      button=document.createElement('button');button.type='button';button.value=id
-     button.setAttribute('aria-label',name+'の重奏');group.append(button)
+     button.setAttribute('aria-label',name+tr('の重奏'));group.append(button)
      button.onclick=()=>{
        if(resting.has(id))resting.delete(id);else resting.add(id)
        balance();refreshChairs();status()
      }
    }
    button.setAttribute('aria-pressed',String(!resting.has(id)))
-   button.textContent=name+(resting.has(id)?'・休み':'・演奏中')
+   button.textContent=name+(resting.has(id)?tr('・休み'):tr('・演奏中'))
  }
 }
 function status(){
- if(scene===4){
-   $('night-listen').textContent=loops.size?'合奏を止める':'保存した合奏を聴く'
-   $('night-msg').textContent=loops.size?'保存した合奏を再演中　'+(loops.size-resting.size)+'人が演奏':$('night-listen').disabled?'自由に演奏できます。六人の楽団で保存すると、ここでその合奏も聴けます。':'気が向いたら、合奏の上で自由に弾けます。'
+ if(formal){
+   const next=$('next-stage')
+   next.hidden=!((scene===1&&total>=32)||(scene===2&&total===36))
+   next.textContent=scene===1?tr('巨大オルゴールへ'):tr('楽団で奏でる')
  }
- if(scene===3)$('parts').textContent=loops.size?'楽器をタップして休む／戻る':'一節弾くと、その奏者の音がここに残ります。'
- const bonus=hero===4?'　'+(dir>0?'↻ 上行':'↺ 下行')+' Lv.'+(1+Number(spinTotal>=12)+Number(spinTotal>=32)):''
- $('status').textContent=(scene===2?(total===36?'共鳴核を解放':stageNames[Math.floor(total/12)]+'　'+total+'/36'):scene===3?'重なる奏者 '+(loops.size-resting.size)+'/6':scene===4?'夜の演奏庭園':'解放 '+total)+bonus
+ if(scene===4){
+   $('night-listen').textContent=loops.size?tr('合奏を止める'):tr('保存した合奏を聴く')
+   $('night-msg').textContent=loops.size?tr('保存した合奏を再演中　')+(loops.size-resting.size)+tr('人が演奏'):$('night-listen').disabled?tr('自由に演奏できます。六人の楽団で保存すると、ここでその合奏も聴けます。'):tr('気が向いたら、合奏の上で自由に弾けます。')
+ }
+ if(scene===3)$('parts').textContent=loops.size?tr('楽器をタップして休む／戻る'):tr('一節弾くと、その奏者の音がここに残ります。')
+ const bonus=hero===4?'　'+(dir>0?tr('↻ 上行'):tr('↺ 下行'))+' Lv.'+(1+Number(spinTotal>=12)+Number(spinTotal>=32)):''
+ $('status').textContent=(scene===2?(total===36?tr('共鳴核を解放'):stageNames[Math.floor(total/12)]+'　'+total+'/36'):scene===3?tr('重なる奏者 ')+(loops.size-resting.size)+'/6':scene===4?tr('夜の演奏庭園'):tr('解放 ')+total)+bonus
 }
 function available(o){if(now()<(o.cool||0))return false;return scene===2?!o.broken&&Math.floor(o.i/12)===Math.floor(total/12):now()-o.used>1450}
 function materialNote(mat,hz,x,delay,weight,duration){
@@ -224,17 +232,17 @@ $('material').onchange=()=>{
 const slot='resonance.atelier.ensemble.v1'
 function slotLabel(exists){
  $('recall').disabled=!exists;$('night-listen').disabled=!exists;$('night-link').hidden=!exists
- $('keep').textContent=exists?'今の合奏で上書き':'合奏を保存'
+ $('keep').textContent=exists?tr('今の合奏で上書き'):tr('合奏を保存')
 }
-try{slotLabel(localStorage.getItem(slot)!==null)}catch{$('save-msg').textContent='このブラウザでは保存を利用できません。'}
+try{slotLabel(localStorage.getItem(slot)!==null)}catch{$('save-msg').textContent=tr('このブラウザでは保存を利用できません。')}
 $('keep').onclick=()=>{
  if(hand||!loops.size)return
  const t=now()
  const lanes=Array.from(loops.values(),({hero,events,period,next})=>({hero,events,period,wait:Math.max(0,next-t),rest:resting.has(hero)}))
  try{
    localStorage.setItem(slot,JSON.stringify({version:1,hero,material,mix:$('mix').selectedIndex,lanes}))
-   slotLabel(true);$('save-msg').textContent=lanes.length+'人の合奏を保存しました。'
- }catch{$('save-msg').textContent='保存できませんでした。ブラウザの保存設定・空き容量を確認してください。'}
+   slotLabel(true);$('save-msg').textContent=lanes.length+tr('人の合奏を保存しました。')
+ }catch{$('save-msg').textContent=tr('保存できませんでした。ブラウザの保存設定・空き容量を確認してください。')}
 }
 function openScore(){
  if(hand)return
@@ -242,15 +250,15 @@ function openScore(){
  try{
    saved=JSON.parse(localStorage.getItem(slot))
    if(!validScore(saved))throw Error()
- }catch{$(scene===4?'night-msg':'save-msg').textContent='保存した合奏を読み込めませんでした。';return}
+ }catch{$(scene===4?'night-msg':'save-msg').textContent=tr('保存した合奏を読み込めませんでした。');return}
  wake();clearBand()
- if(scene===3){material=Number.isInteger(saved.material)&&saved.material>=0&&saved.material<8?saved.material:-1;$('material').selectedIndex=material+1;$('hero').selectedIndex=saved.hero;$('mix').selectedIndex=saved.mix;setup()}
+ if(scene===3){material=Number.isInteger(saved.material)&&saved.material>=0&&saved.material<8?saved.material:(formal?0:-1);$('material').selectedIndex=material+1;$('hero').selectedIndex=saved.hero;$('mix').selectedIndex=saved.mix;setup()}
  const first=Math.min(...saved.lanes.map(l=>l.wait)), t=now()+180
  for(const lane of saved.lanes){
    loops.set(lane.hero,{hero:lane.hero,events:lane.events,period:lane.period,next:t+lane.wait-first})
    if(lane.rest)resting.add(lane.hero)
  }
- refreshChairs();balance();status();$('save-msg').textContent=saved.lanes.length+'人の合奏を開きました。'
+ refreshChairs();balance();status();$('save-msg').textContent=saved.lanes.length+tr('人の合奏を開きました。')
 }
 $('recall').onclick=openScore
 $('night-listen').onclick=()=>{
@@ -263,6 +271,9 @@ $('mix').onchange=balance
 $('partner').onclick=()=>{$('hero').selectedIndex=hero===5?1:5;setup()}
 if(new URLSearchParams(location.search).get('play')==='duo'){$('scene').selectedIndex=3;$('hero').selectedIndex=1}
 if(new URLSearchParams(location.search).get('play')==='night'){$('scene').selectedIndex=4;$('hero').selectedIndex=5}
+if(formal)$('next-stage').onclick=()=>{
+ $('scene').selectedIndex=scene===1?2:3;setup()
+}
 const query=new URLSearchParams(location.search)
 if(query.get('play')==='materials'){
  const pairs=new Map([['threads',[1,5]],['shell',[5,6]],['seeds',[3,7]]])
