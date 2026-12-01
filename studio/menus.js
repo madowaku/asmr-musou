@@ -136,6 +136,10 @@
     }
 
     function showBook() {
+      $('book-giant').hidden = practice;
+      if (practice && $('book-giant').querySelector('input').checked) {
+        document.querySelector('input[name="layout"][value="single"]').checked = true;
+      }
       if (!material || (!practice && !Studio.learned(material, progress))) {
         material = practice ? stages[0] : stages.find(stage => Studio.learned(stage, progress)) || null;
       }

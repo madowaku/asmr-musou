@@ -170,6 +170,7 @@ h1 { font: italic 900 clamp(46px, 14vw, 76px)/.82 var(--label); letter-spacing: 
 .layouts { display: flex; gap: 5px; margin: 10px 0 8px; border: 0; padding: 0; }
 .layouts label { display: flex; align-items: center; gap: 3px; flex: 1; justify-content: center; border: 1px solid var(--edge); border-radius: 8px; min-height: 40px; font-weight: 750; font-size: 11px; background: #fffaf2; }
 .layouts label:has(:checked) { border-color: var(--key); background: var(--wash); }
+.layouts label[hidden] { display: none; }
 .film-panel { display: grid; gap: 7px; margin: 0 0 11px; padding: 9px 10px; border-radius: 12px; background: #fffbf4; border: 1px solid var(--edge); }
 .film-toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .film-toggle input { width: 18px; height: 18px; margin: 0; flex-shrink: 0; }

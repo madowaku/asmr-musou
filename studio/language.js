@@ -9,6 +9,7 @@
     '遊ぶ':'Play','ASMR図鑑':'ASMR Book','設定':'Settings','キャラクター':'Characters',
     '‹ 戻る':'‹ Back','ほかの攻撃方法':'More moves','ステージ':'Stage','‹ キャラクター':'‹ Characters',
     '‹ タイトル':'‹ Title','単体':'Single','複数配置':'Group','連続供給':'Continuous',
+    '巨大素材':'Giant','外殻を割って、芯まで砕く':'Crack the shell and crush the core.',
     '撮影モード':'Film mode','HUD非表示・連続供給・素材音主役（縦型動画向け）':'Hide the HUD and keep materials flowing.',
     '背景':'Backdrop','無地':'Plain','成長段階':'Power level','キャラクターを選ぶ':'Choose a character',
     'キャラクターを選ぶ ›':'Choose a character ›','もう一度':'Retry','ステージへ':'Stages','タイトルへ':'Title',

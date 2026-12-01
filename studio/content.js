@@ -86,26 +86,26 @@
     return pts;
   }
 
-  function spawnBoss(stage) {
-    const [m0, m1, m2] = stage.boss;
-    const cx = 360, cy = 438;
+  function spawnBoss(stage, { cy = 438, materials = stage.boss, hp = stage.hp } = {}) {
+    const [m0, m1, m2] = materials;
+    const cx = 360;
     const boss = {
       cx, cy, parts: [], layers: [[], [], []], layerDone: [false, false, false],
       layerTimes: [null, null, null], coreCracks: [false, false, false],
       beatAt: -9, beatHits: 0,
-      core: null, start: L.time, phase: 0, rot: 0, pulse: 0, mats: stage.boss, totalHp: 0
+      core: null, start: L.time, phase: 0, rot: 0, pulse: 0, mats: materials, totalHp: 0
     };
     const core = W.spawn(m2, cx, cy, 0, {
       poly: disc(108, 24),
       texture: 'studio-boss/' + stage.mat,
       boss: true,
-      extra: { hp: stage.hp[2], hpMax: stage.hp[2], bossLayer: 2, bossPart: true }
+      extra: { hp: hp[2], hpMax: hp[2], bossLayer: 2, bossPart: true }
     });
     boss.core = core;
     if (core) boss.layers[2].push(core.id);
     const layers = [
-      { m: m0, r0: 152, r1: 214, n: 12, layer: 0, hp: stage.hp[0] },
-      { m: m1, r0: 106, r1: 154, n: 8,  layer: 1, hp: stage.hp[1] }
+      { m: m0, r0: 152, r1: 214, n: 12, layer: 0, hp: hp[0] },
+      { m: m1, r0: 106, r1: 154, n: 8,  layer: 1, hp: hp[1] }
     ];
     for (const Ly of layers) {
       for (let i = 0; i < Ly.n; i++) {
