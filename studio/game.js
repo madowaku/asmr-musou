@@ -349,6 +349,7 @@
 
   // ---------- unbroken enemy queue (reduced downtime across all heroes) ----------
   const REACH = 400, QUEUE = 188, WANT = [3, 9, 22, 30], RESERVE = [3, 6, 15, 21];
+  const BOOK_GIANT = { cy: 620, hp: [3, 3, 7], refillDelay: 1.5 };
 
   function start(cls, stage, free = null, practice = null, opts = {}) {
     P.cancel();
@@ -402,6 +403,19 @@
     P.cancel();
     W.clear(); G.later = []; G.sparks = []; G.arcs = []; G.glows = []; G.bolts = [];
     G.hero.launched = null;
+    if (G.free === 'giant') {
+      const mat = G.stage.mat;
+      G.boss = Studio.spawnBoss(G.stage, { cy: BOOK_GIANT.cy, materials: [mat, mat, mat], hp: BOOK_GIANT.hp });
+      G.bossDown = false;
+      G.finaleT = 0;
+      G.slow = 0;
+      G.stats.bossTime = G.t;
+      G.stats.bossDefeated = false;
+      G.lastPop = -9;
+      $('pops').replaceChildren();
+      if (!G.film) banner('巨大素材', '外殻を割って、芯まで砕く');
+      return;
+    }
     const positions = G.free === 'single'
       ? [[360, 620]]
       : [[225, 450], [495, 450], [225, 620], [495, 620], [225, 790], [495, 790]];
@@ -495,6 +509,14 @@
       if (b.nudge.t <= 0) b.nudge = null;
     }
     if (G.free) {
+      if (G.free === 'giant') {
+        if (!G.bossDown) moveBoss(dt);
+        else if (G.film) {
+          G.finaleT += dt;
+          if (G.finaleT >= BOOK_GIANT.refillDelay) fillFree();
+        }
+        return;
+      }
       // Continuous replenishment in 'supply' layout AND whenever Film Mode is active
       if ((G.free === 'supply' || G.film) && !alive()) {
         G.holdSupply += dt;
@@ -635,12 +657,12 @@
   }
   function moveBoss(dt) {
     const B = G.boss;
-    B.cy = Math.min(545, B.cy + dt * 20);
+    if (G.free !== 'giant') B.cy = Math.min(545, B.cy + dt * 20);
     // Distinct physical choreography per Boss Phase:
     // Phase 0 (Outer Shell): stately rotation; Phase 1 (Inner Layer): reverse spin + breathing pulse;
     // Phase 2 (Exposed Core): rapid heartbeat throb accelerating as core cracks grow!
     const rotRate = B.phase === 0 ? 0.24 : B.phase === 1 ? -0.38 : 0;
-    B.rot = (B.rot || 0) + dt * rotRate;
+    if (G.free !== 'giant') B.rot += dt * rotRate;
     const coreHpRatio = B.core ? Math.max(0, B.core.hp / (B.core.hpMax || 1)) : 1;
     const pulseFreq = B.phase === 2 ? 3.2 + (1 - coreHpRatio) * 5.0 : B.phase === 1 ? 3.4 : 2.0;
     B.pulse = (B.pulse || 0) + dt * pulseFreq;
