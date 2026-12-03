@@ -120,6 +120,7 @@
           e.squash = e.bossLayer === 2 ? 1.15 : 0.92;
           e.pressing = { age: 0, duration: 0.16, done: () => {} };
           K.bossChip(e);
+          if (G.free === 'giant') giantFeedback(e, false);
           if (act) act.hurts++;
           L.events.emit('impact', { material: e.material, speed: 920, area: Math.min(e.area, 5000), x: e.x, y: e.y });
           L.events.emit('crumble', { material: e.material, count: 4, x: e.x, y: e.y });
@@ -208,6 +209,30 @@
     for (let i = 0; i < 5; i++) L.addParticle({ x: e.x, y: e.y, vx: (L.random() - 0.5) * 300, vy: -L.random() * 260, size: 3 + L.random() * 5, life: 0.5, color: K.matColor(e.material), floor: true });
   };
 
+  function giantFeedback(piece, broken) {
+    const boss = G.boss, layer = piece.bossLayer;
+    const direction = Math.atan2(piece.y - boss.cy, piece.x - boss.cx);
+    const core = layer === 2, color = K.matColor(piece.material);
+    const count = broken ? (core ? 24 : 10) : 4;
+    piece.giantHitTime = G.t;
+    for (let i = 0; i < count; i++) {
+      const angle = core ? i / count * Math.PI * 2 : direction + (L.random() - 0.5) * 1.8;
+      const speed = (broken ? 250 : 100) + L.random() * (layer === 1 ? 150 : 310);
+      const radius = piece.radius * (broken ? 0.42 : 0.18);
+      L.addParticle({ x: piece.x + Math.cos(angle) * radius, y: piece.y + Math.sin(angle) * radius,
+        vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 120,
+        size: (layer === 1 ? 7 : 3) + L.random() * (broken ? 9 : 4),
+        life: broken ? 0.72 : 0.34, color: i % 4 === 0 ? [1, 0.91, 0.73, 1] : color, floor: true });
+    }
+    // Give a break priority over the lighter contacts in the same sweep.
+    const last = broken ? boss.lastBreakSound : boss.lastTouchSound;
+    if (core && broken || G.t - (last ?? -1) >= (broken ? 0.09 : 0.12)) {
+      if (broken) boss.lastBreakSound = G.t;
+      else boss.lastTouchSound = G.t;
+      C.sfx('giant_contact', { x: piece.x, layer, broken });
+    }
+  }
+
   function checkBossLayerClear(b) {
     const B = G.boss;
     if (!B || !b.bossPart || b.bossLayer >= 2 || B.layerDone[b.bossLayer]) return;
@@ -270,7 +295,11 @@
       if (gen > 0) { a.chainKills++; a.chainMax = Math.max(a.chainMax, gen); s.chainKills++; }
     }
     if (!b.sliceSecondary) s.byMaterial[b.material] = (s.byMaterial[b.material] || 0) + 1;
-    if (b.bossPart) { G.stats.bossHits++; checkBossLayerClear(b); }
+    if (b.bossPart) {
+      if (G.free === 'giant') giantFeedback(b, true);
+      G.stats.bossHits++;
+      checkBossLayerClear(b);
+    }
     // Phase 2 Synergy: shattering a boss-shed chunk sends a crisp resonance crack into the nearest inner plate!
     if (b.bossShed && G.boss && !G.bossDown && G.boss.phase === 1) {
       const inner = W.bodies.filter(x => x.bossPart && x.bossLayer === 1 && !x.active && !x.removed)
@@ -672,7 +701,9 @@
     for (const b of W.bodies) {
       if (!b.bossPart || b.active || b.flying || b.removed) continue;
       if (b.orbit) {
-        const d = b.orbit.d * (b.bossLayer === 1 ? radialBreath : 1);
+        const age = G.t - (b.giantHitTime ?? -1);
+        const recoil = age < 0.24 ? -13 * Math.sin(age * 42) * Math.exp(-age * 15) : 0;
+        const d = b.orbit.d * (b.bossLayer === 1 ? radialBreath : 1) + recoil;
         b.x = B.cx + Math.cos(b.orbit.a + B.rot) * d;
         b.y = by + Math.sin(b.orbit.a + B.rot) * d;
         b.angle = B.rot;

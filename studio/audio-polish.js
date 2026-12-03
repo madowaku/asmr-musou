@@ -134,6 +134,19 @@
     const t = c.currentTime, x = at.x;
 
     switch (kind) {
+      case 'giant_contact': {
+        const pitch = [2300, 920, 410][at.layer];
+        const tail = at.broken ? 0.22 : 0.085;
+        nz(c, t, tail, pitch, pitch * 0.35, 1.35, at.broken ? 0.23 : 0.12, x);
+        tone(c, t + 0.008, tail, 220 - at.layer * 45, 70, 0.13, x);
+        if (at.broken) {
+          // Two lighter pieces land in succession around the original contact.
+          nz(c, t + 0.048, 0.06, pitch * 1.4, pitch * 0.65, 2, 0.095, x - 90);
+          nz(c, t + 0.105, 0.08, pitch * 0.95, pitch * 0.4, 2, 0.07, x + 90);
+          if (at.layer === 2) tone(c, t + 0.035, 0.42, 124, 49, 0.22, x);
+        }
+        return;
+      }
       case 'iai_draw': {
         // Crisp steel unsheathe whisper -> silence beat
         nz(c, t, 0.055, 2900, 5600, 3.2, 0.14, x, 0.002);
