@@ -1,0 +1,1 @@
+Artwork from madowaku/camera-game-lab, EXP-063 BARI BARI!, commit 9b94e2c3a13e509f95fbcdcdc71b880ae423cbbc. Original WebPs by OpenAI image_gen. Generated output under OpenAI terms. See docs/bari-bari-assets.json in the source repository.

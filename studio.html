@@ -30,7 +30,7 @@
   <script defer src="studio/heroes-polish.js"></script><script defer src="studio/content.js"></script>
   <script defer src="studio/world-atelier.js"></script>
   <script defer src="studio/hero-motion.js"></script>
-  <script defer src="studio/formations.js"></script><script defer src="studio/language.js"></script><script defer src="studio/menus.js"></script><script defer src="studio/game.js"></script>
+  <script defer src="studio/formations.js"></script><script defer src="studio/language.js"></script><script defer src="studio/menus.js"></script><script defer src="studio/real-tray.js"></script><script defer src="studio/game.js"></script>
 </head>
 <body>
 <main id="arena" data-material="wax">
@@ -75,6 +75,7 @@
   <section id="book" class="screen panel" hidden>
     <button class="back" id="book-back">‹ タイトル</button>
     <div class="panel-head"><h2 id="book-heading">ASMR図鑑</h2><span id="book-progress" class="pill"></span></div>
+    <button id="real-open" class="secondary" type="button">リアル素材を触る</button>
     <div id="material-cards" class="stage-cards"></div>
     <fieldset class="layouts" aria-label="素材の置き方">
       <label><input type="radio" name="layout" value="single" checked>単体</label>
@@ -99,6 +100,13 @@
     </div>
     <button id="book-confirm" class="primary">キャラクターを選ぶ <span>›</span></button>
   </section>
+  <dialog id="real-tray" aria-labelledby="real-title">
+    <h2 id="real-title">リアル素材</h2>
+    <div class="real-tools"><button data-real="soap" aria-pressed="true">石鹸</button><button data-real="wax" aria-pressed="false">ロウ</button></div>
+    <canvas id="real-surface" width="640" height="640" aria-label="素材を指で割る"></canvas>
+    <p id="real-hint" aria-live="polite"></p>
+    <div class="real-tools"><button id="real-reset">置き直す</button><button id="real-close">閉じる</button></div>
+  </dialog>
   <section id="result" class="screen panel result" hidden>
     <p class="kicker" id="result-stage"></p><h2 id="r-title"></h2><img id="result-boss" alt="">
     <div id="festival-finale" hidden></div><div id="r-stats" class="result-stats"></div><p id="r-defense"></p><p id="r-growth"></p>

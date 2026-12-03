@@ -411,3 +411,11 @@ input { accent-color: var(--key); }
 .festival-enter { grid-column: 1 / -1; }
 #festival-finale { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; margin-block: 6px; }
 #festival-finale img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
+
+#real-tray { width:min(90vw,430px); box-sizing:border-box; max-height:96dvh; overflow:auto; padding:16px; border:1px solid var(--edge); border-radius:18px; color:var(--ink); background:#fff8ef; text-align:center; }
+#real-tray::backdrop { background:#30241dd4; }
+#real-tray h2,#real-tray p { margin:6px 0 12px; }
+.real-tools { display:flex; justify-content:center; gap:8px; }
+.real-tools button { min-width:76px; min-height:40px; border-radius:10px; }
+.real-tools [aria-pressed=true] { background:#653547; color:white; }
+#real-surface { display:block; width:min(100%,54dvh); height:auto; margin:8px auto; background:radial-gradient(ellipse at 35% 27%,#ffead0,#ceb092); border-radius:14px; touch-action:none; }

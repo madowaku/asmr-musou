@@ -25,9 +25,10 @@ materials = "wax jelly soap chalk sand sponge beadslime kohaku".split()
 paths.extend(f"studio/art/{hero}-portrait.webp" for hero in heroes)
 for material in materials:
     paths.extend([f"studio/art/worlds/{material}.js", f"studio/art/worlds/{material}-thumb.webp"])
+paths.extend(["studio/art/real/soap.webp", "studio/art/real/wax.webp", "studio/art/real/CREDITS.md"])
 for name in paths:
     path = (ROOT / name).resolve()
-    if not path.is_relative_to(ROOT) or path.suffix not in (".js", ".css", ".webp"):
+    if not path.is_relative_to(ROOT) or path.suffix not in (".js", ".css", ".webp", ".md"):
         raise ValueError(name)
     files[name] = path.read_bytes()
 
