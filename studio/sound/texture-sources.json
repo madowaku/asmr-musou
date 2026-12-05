@@ -1,0 +1,175 @@
+{
+  "luminaCommit": "81939e56b880532b2cb094954a50c5aa7a2ea302",
+  "license": "Lumina-LICENSE.txt for rendered cues. CC0-1.0 for third-party recordings.",
+  "marksSeconds": {
+    "paper": [
+      0.27,
+      1.27,
+      4.13,
+      5.22,
+      6.45,
+      9.81
+    ],
+    "shells": [
+      0.48,
+      0.96,
+      1.27,
+      1.65,
+      2.02,
+      2.66
+    ],
+    "sugar": [
+      0.34,
+      1.08,
+      3.52,
+      6.7,
+      10.56,
+      12.2
+    ],
+    "jelly": [
+      0
+    ],
+    "beadslime": [
+      0
+    ],
+    "sponge": [
+      0
+    ]
+  },
+  "sources": {
+    "paper": {
+      "title": "Freesound - Crackling and Tearing (Fire, Ice, Stone breaking, Paper) by CheatinSloth",
+      "author": "CheatinSloth",
+      "url": "https://freesound.org/people/CheatinSloth/sounds/738785/",
+      "license": "CC0-1.0",
+      "sha256": "751de4d98217f79be845ec8f4a9ddb778998ccee7af820fdc60513b29a7ae523",
+      "licenseEvidenceSha256": "f1356d5acd76c4f08c886793c695e07485595bcbfdeaeadc33beacc6a659dc08",
+      "sourceFormat": "Public Freesound HQ MP3 preview, not original WAV"
+    },
+    "shells": {
+      "title": "Freesound - Pistachio Shell Rustle – Crunchy Texture by NikoletB",
+      "author": "NikoletB",
+      "url": "https://freesound.org/people/NikoletB/sounds/846441/",
+      "license": "CC0-1.0",
+      "sha256": "3de9cd346b66c973c98dfc75e00249a7c7ad876e70be2b0d1614bf56010cf8b1",
+      "licenseEvidenceSha256": "31d7fcafa5ac0ebc9b817de1caa559279de835b3b82c04722a83750b86a202c9",
+      "sourceFormat": "Public Freesound HQ MP3 preview, not original WAV"
+    },
+    "sugar": {
+      "title": "Freesound - pouring sugar.wav by davahey",
+      "author": "davahey",
+      "url": "https://freesound.org/people/davahey/sounds/98794/",
+      "license": "CC0-1.0",
+      "sha256": "b4a2ec1206ddb71f86f295716d70229ee86899fc59ddd618aeab6dc0c93ec1f9",
+      "licenseEvidenceSha256": "51de5615ea07c79fd9a22ece79d598cd44d94c253718d94fe6eaa620e518a254",
+      "sourceFormat": "Public Freesound HQ MP3 preview, not original WAV"
+    },
+    "jelly": {
+      "name": "jelly",
+      "id": "glass-jar-lid-breaks-seal",
+      "seconds": 0.18,
+      "skip": 0,
+      "highpass": 180,
+      "lowpass": 4100,
+      "punch": 0.55,
+      "pitch": -7,
+      "recipe": "recipes/glass-jar-lid-breaks-seal.ts",
+      "recordings": [
+        {
+          "title": "SmallJarLidScrewUnscrew.wav",
+          "author": "SpliceSound",
+          "url": "https://freesound.org/people/SpliceSound/sounds/160444/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Opening_Jar_Pop.wav",
+          "author": "vcspran",
+          "url": "https://freesound.org/people/vcspran/sounds/344607/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Glass lid on.wav",
+          "author": "BillyPalmer",
+          "url": "https://freesound.org/people/BillyPalmer/sounds/434999/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ],
+      "sampleRate": 24000,
+      "frames": 4320,
+      "sourceWavSha256": "b124ea509ea567f1e995241c24837b67196582054e3fb6384b582532d2f4ea1f",
+      "pcmSha256": "c9fb8244abb2f51c41e85484fc24498edc825479c38290a32b734d798da8fe41"
+    },
+    "sponge": {
+      "name": "sponge",
+      "id": "foam-target-direct-soft-impact",
+      "seconds": 0.21,
+      "skip": 0,
+      "highpass": 190,
+      "lowpass": 4500,
+      "punch": 0.57,
+      "pitch": -2,
+      "recipe": "recipes/foam-target-direct-soft-impact.ts",
+      "recordings": [
+        {
+          "title": "Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav",
+          "author": "Nox_Sound",
+          "url": "https://freesound.org/people/Nox_Sound/sounds/495390/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ],
+      "sampleRate": 24000,
+      "frames": 5040,
+      "sourceWavSha256": "19654307fa78b12f496d236c86909236799f5cc8093c23c5bf565c7d717cef96",
+      "pcmSha256": "934216a6b0f074744c02fa55869a376eca8a6c6da70ae7516785bc9130c1979b"
+    },
+    "beadslime": {
+      "name": "beadslime",
+      "id": "soft-tissue-pull-and-snap",
+      "seconds": 0.23,
+      "skip": 0,
+      "highpass": 170,
+      "lowpass": 5100,
+      "punch": 0.46,
+      "pitch": 2,
+      "recipe": "recipes/soft-tissue-pull-and-snap.ts",
+      "recordings": [
+        {
+          "title": "Lettuce Ripping - Senn K6 SD 788T.WAV",
+          "author": "lunchmoney",
+          "url": "https://freesound.org/people/lunchmoney/sounds/382042/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Rustling foliage.WAV",
+          "author": "DDT197",
+          "url": "https://freesound.org/people/DDT197/sounds/445788/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Cabbage being chopped 2.wav",
+          "author": "MessyAcousticApocalypse666",
+          "url": "https://freesound.org/people/MessyAcousticApocalypse666/sounds/594781/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Long Wet Pepper Crunch with Rip.wav",
+          "author": "minituffy",
+          "url": "https://freesound.org/people/minituffy/sounds/385965/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ],
+      "sampleRate": 24000,
+      "frames": 5520,
+      "sourceWavSha256": "bb09bb268ff82b0e1d301fa3c55e588553d341ba06e301ba14ada01c57de3d45",
+      "pcmSha256": "9f88f9fd9208b699643a1b5cbc47c9e74f7d9b4e92d83fa17831f1fa329b1ae0"
+    }
+  }
+}

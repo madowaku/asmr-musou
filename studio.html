@@ -7,6 +7,7 @@
   <script>
     const launchUrl = new URL(location.href);
     for (const key of [...launchUrl.searchParams.keys()]) {
+      if (key === 'sound' && ['A', 'real'].includes(launchUrl.searchParams.get(key))) continue;
       if (key !== 'lang') launchUrl.searchParams.delete(key);
     }
     if (launchUrl.href !== location.href) history.replaceState(null, '', launchUrl);
@@ -24,6 +25,8 @@
   <script defer src="lab/audio/audio.js"></script><script defer src="lab/caps.js"></script>
   <script defer src="combat/world.js"></script><script defer src="combat/formations.js"></script>
   <script defer src="studio/sound/palette.js"></script>
+  <script defer src="studio/sound/texture-pcm.js"></script>
+  <script defer src="studio/sound/texture.js"></script>
   <script defer src="studio/sound/controller.js"></script>
   <script defer src="feel/heroes.js"></script><script defer src="feel/sfx.js"></script>
   <script defer src="studio/audio-polish.js"></script>

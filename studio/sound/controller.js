@@ -21,6 +21,7 @@
   mode = isMode(query) ? query : location.pathname.includes('/listen') && isMode(saved) ? saved : 'A';
 
   function attach(engine) {
+    if (!query || query === 'real') root.applyRealTexture?.(engine);
     palette = root.StudioSoundPalette.makePalette(engine, root.StudioSoundAssets || {});
     engine.atelier = palette;
     palette.setMode(mode);

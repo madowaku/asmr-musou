@@ -1,0 +1,42 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>音の聴き比べ | ASMR MUSOU</title>
+<style>
+body{background:#172328;color:#fff5df;font:16px/1.7 system-ui;margin:8vh auto;padding:0 5%;max-width:640px}
+small,a{color:#a7e1d3}h1{font-size:clamp(24px,6vw,36px);margin:.2em 0}button{font:inherit;border:1px solid #678687;background:#203438;color:inherit;border-radius:14px;padding:12px;cursor:pointer}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}section{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:18px 0}button[aria-pressed=true]{background:#f6d79e;color:#172328}section button[aria-current=true]{border-color:#98f4db;color:#98f4db}#play{width:100%;margin-top:12px}a{display:inline-block;margin-right:20px}p{color:#cad6d2}
+</style>
+<small>ASMR MUSOU　/　REAL TEXTURE AUDIO</small>
+<h1>音の聴き比べ</h1>
+<p>小さな音量からどうぞ。各素材は単発、4連、18連の順です。再生中も同じ位置で切り替えられます。</p>
+<nav><button aria-pressed="false">合成のみ</button><button aria-pressed="true">実録＋合成</button></nav>
+<button id="play">▶　聴く（18秒）</button><section></section>
+<p>素材名でその音から再生します。実録には、紙袋や殻、砂糖などを加工した音を使っています。</p>
+<a href="../../studio.html?sound=A">合成版を遊ぶ</a><a href="../../studio.html?sound=real">実録版を遊ぶ</a>
+<script>
+const pair=['synth','real'].map(n=>new Audio(n+'.wav'));
+const modes=[...document.querySelectorAll('nav button')],play=document.querySelector('#play');
+let chosen=1;
+function select(i){
+  chosen=i;
+  pair.forEach((a,j)=>{a.muted=i!==j;a.volume=j===0 ? .944 : 1;modes[j].setAttribute('aria-pressed',i===j)});
+}
+select(1);
+modes.forEach((b,i)=>b.onclick=()=>select(i));
+function stop(){pair.forEach(a=>a.pause());play.textContent='▶　聴く（18秒）'}
+async function start(t){
+  pair.forEach(a=>a.currentTime=t);
+  try{await Promise.all(pair.map(a=>a.play()));play.textContent='Ⅱ　一時停止'}
+  catch{stop();play.textContent='音源を読み込めませんでした'}
+}
+play.onclick=()=>pair[0].paused?start(pair[0].ended?0:pair[0].currentTime):stop();
+pair[0].onended=stop;
+const keys='石鹸 ロウ チョーク 砂 琥珀糖 ゼリー スポンジ ビーズスライム 気泡'.split(' ').map((name,i)=>{
+  const b=document.createElement('button');b.textContent=name;b.onclick=()=>start(2*i);
+  document.querySelector('section').append(b);return b;
+});
+setInterval(()=>{
+  const t=pair[0].currentTime;
+  if(!pair[0].paused&&Math.abs(t-pair[1].currentTime)>.035)pair[1-chosen].currentTime=pair[chosen].currentTime;
+  keys.forEach((b,i)=>b.setAttribute('aria-current',Math.floor(t/2)===i));
+},100);
+</script></html>
