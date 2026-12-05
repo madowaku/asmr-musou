@@ -229,7 +229,7 @@
     if (core && broken || G.t - (last ?? -1) >= (broken ? 0.09 : 0.12)) {
       if (broken) boss.lastBreakSound = G.t;
       else boss.lastTouchSound = G.t;
-      C.sfx('giant_contact', { x: piece.x, layer, broken });
+      C.sfx('giant_contact', { x: piece.x, layer, broken, material: piece.material });
     }
   }
 

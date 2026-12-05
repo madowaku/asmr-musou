@@ -87,7 +87,7 @@
     }
     const originalGain=LAB.combat.sfxGain;
     LAB.combat.sfxGain=Number(byId('volume').value)/100;
-    LAB.combat.sfx('giant_contact',{x:x*720/640,layer:kind==='soap'?1:0,broken});
+    LAB.combat.sfx('giant_contact',{x:x*720/640,material:kind,tray:true,layer:kind==='soap'?1:0,broken});
     LAB.combat.sfxGain=originalGain;
     draw();
   }

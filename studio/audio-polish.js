@@ -15,6 +15,7 @@
     if (!c || c.state !== 'running' || C.muted) return null;
     if (c !== bound) {
       bound = c;
+      lastTray = -Infinity;
       bus = c.createGain();
       bus.gain.value = 0.56;
       // Gentle high-shelf to prevent ear fatigue during high-density swarms
@@ -117,6 +118,23 @@
 
   const PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
   const origSfx = C.sfx;
+  const buffers = new WeakMap();
+  let lastTray = -Infinity, take = 0;
+  function texture(c, name, time, x, gain, speed) {
+    const pcm = L.audio.materialTake?.('synth_' + name, take);
+    if (!pcm || scaleGain() <= 0) return;
+    let buffer = buffers.get(pcm);
+    if (!buffer) {
+      buffer = c.createBuffer(1, pcm.length, L.audio.context.sampleRate);
+      buffer.copyToChannel(pcm, 0);
+      buffers.set(pcm, buffer);
+    }
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = speed;
+    route(c, src, x).gain.value = gain * scaleGain();
+    src.start(time);
+  }
 
   C.sfx = (kind, at = {}, strong = false) => {
     const c = getContext();
@@ -135,9 +153,37 @@
 
     switch (kind) {
       case 'giant_contact': {
-        const pitch = [2300, 920, 410][at.layer];
+        const m = at.material === 'squeeze' ? 'wax' : at.material;
+        const speed = .89 + Math.random() * .15;
+        if (at.tray) {
+          // Several cells can be crossed in a single pointer event.
+          const gap = t - lastTray;
+          if (gap < .025) return;
+          lastTray = t;
+          take++;
+          const weight = Math.min(1, .45 + gap * 4);
+          if (m === 'soap') {
+            texture(c, 'soap_cut', t, x, .56 * weight, speed);
+            texture(c, 'soap_crumble', t + .032, x + 54, .32 * weight, speed * .94);
+            nz(c, t, .085, 840, 430, 1, .13 * weight, x);
+          } else if (!at.broken) {
+            texture(c, 'wax_snap', t, x, .46 * weight, speed * .77);
+            tone(c, t, .08, 310, 145, .075 * weight, x);
+          } else {
+            texture(c, 'wax_cut', t, x, .63 * weight, speed);
+            tone(c, t, .14, 335, 115, .12 * weight, x);
+            texture(c, 'grain_wax', t + .069, x - 72, .36 * weight, speed * .71);
+          }
+          return;
+        }
+        take++;
+        const pitch = [2300, 920, 410][at.layer] * speed;
+        if (at.broken) {
+          texture(c, m + (m === 'chalk' ? '_snap' : '_cut'), t, x, .36, speed);
+          texture(c, 'grain_' + m, t + .074, x + 70, .29, speed * .83);
+        }
         const tail = at.broken ? 0.22 : 0.085;
-        nz(c, t, tail, pitch, pitch * 0.35, 1.35, at.broken ? 0.23 : 0.12, x);
+        nz(c, t, tail, pitch, pitch * 0.35, 1.35, at.broken ? 0.14 : 0.12, x);
         tone(c, t + 0.008, tail, 220 - at.layer * 45, 70, 0.13, x);
         if (at.broken) {
           // Two lighter pieces land in succession around the original contact.

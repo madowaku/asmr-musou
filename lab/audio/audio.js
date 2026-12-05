@@ -86,6 +86,11 @@
     // Lab UI conveniences (first gesture unlock, sound button).
     unlock() { return init(); },
     toggle() { enabled = !enabled; if (engine) engine.setEnabled(enabled); return enabled; },
+    // Reuse the prepared PCM without synthesizing inside a pointer handler.
+    materialTake(name, index) {
+      const takes = engine?.bank[name];
+      return enabled && takes?.length ? takes[index % takes.length] : null;
+    },
     get context() { return context; },
     get captureDestination() { return recordDest; },
     captureStream() { return recordDest ? recordDest.stream : null; },

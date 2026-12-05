@@ -159,6 +159,26 @@
       if (m === 'jelly' || m === 'sponge' || m === 'beadslime') { wet(0, .16, 1.8, m === 'beadslime' ? 600 : 950); noise(0, .12, 1200, 3400, .8, .06, 22); }
       if (m === 'bubble') ticks(9, .10, 1400, 3200, .6);
     }
+    // Stagger secondary fractures before normalization so dense cuts retain headroom.
+    if (a === 'cut' || (m === 'chalk' && a === 'snap')) {
+      if (m === 'soap' || m === 'chalk' || m === 'sand') {
+        const span = cfg.duration * .76;
+        for (let j = 0; j < 13; j++) {
+          const u = (j + random()) / 13;
+          const f = 680 + random() * 1400;
+          noise(.004 + span * u * u, .019, f, f * 1.9, (1 - u) * 1.65, .005);
+        }
+      } else if (m === 'wax' || m === 'kohaku') {
+        modal(.003, 780, .011, .58, .35);
+        ticks(5, .115, 950, 2100, .46);
+      } else {
+        // Small air pockets release at different depths after compression.
+        for (let j = 0; j < 4; j++) {
+          const u = (j + .5 + .4 * random()) / 5;
+          modal(u * cfg.duration, 810 + random() * 620, .006, .48 * (1 - u), -.58);
+        }
+      }
+    }
     // Band-limit before RMS normalization; no bass-only phone-invisible instruments.
     const hp = new Filter(coefficients('highpass', 520, .707, 0, sr));
     const lp = new Filter(coefficients('lowpass', m === 'sand' ? 7200 : 7600, .707, 0, sr));
