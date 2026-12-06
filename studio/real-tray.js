@@ -19,20 +19,22 @@
   const cache = new Map();
   const mixButtons=tray.querySelectorAll('[data-mix]');
   const available=!!window.FracturePCM && new URLSearchParams(location.search).get('sound')!=='A';
-  let detail=available, lastLanding=-Infinity;
+  const detail=available;
+  let adaptive=available, lastLanding=-Infinity, release=null, lastMove=0, velocity=0;
   function selectMix(next) {
-    detail=next;
-    mixButtons.forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mix==='detail')===detail)));
+    adaptive=next;
+    release=null;
+    mixButtons.forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mix==='touch')===adaptive)));
   }
   if (!available) byId('tray-audio').style.display='none';
   mixButtons.forEach(b=>{
-    if (en) b.textContent=b.dataset.mix==='detail'?'Snow & shell':'Previous';
-    b.onclick=()=>selectMix(b.dataset.mix==='detail');
+    if (en) b.textContent=b.dataset.mix==='detail'?'Snow & shell':'Follow touch';
+    b.onclick=()=>selectMix(b.dataset.mix==='touch');
   });
   selectMix(detail);
   function reset(next) {
     kind = next;
-    pointer = null;
+    pointer = null; release=null;
     pieces = [];
     lastLanding=-Infinity;
     const cols = kind === 'soap' ? 8 : 5, rows = kind === 'soap' ? 4 : 5;
@@ -182,7 +184,8 @@
       p.landing=p.chips[kind==='soap'?7:0];
     }
     p.pressed=performance.now();
-    cuts.push({x:x*720/640,broken});
+    if (adaptive && kind==='wax' && broken) release={x:x*720/640,at:p.at};
+    cuts.push({x:x*720/640,broken,velocity});
   }
   function respond(cuts) {
     if (!cuts.length) return;
@@ -198,25 +201,41 @@
     const {x,broken}=cuts[0];
     const originalGain=LAB.combat.sfxGain;
     LAB.combat.sfxGain=Number(byId('volume').value)/100;
-    LAB.combat.sfx('giant_contact',{x,cuts:cuts.map(c=>c.x),material:kind,tray:true,detail,layer:kind==='soap'?1:0,broken});
+    LAB.combat.sfx('giant_contact',{x,cuts:cuts.map(c=>c.x),material:kind,tray:true,detail,adaptive,velocity:cuts[0].velocity,layer:kind==='soap'?1:0,broken});
     LAB.combat.sfxGain=originalGain;
   }
   let stroke=0;
   surface.onpointerdown=e=>{
     if (pointer!==null || e.button!==0) return;
     LAB.audio.unlock();pointer=e.pointerId;stroke++;surface.setPointerCapture(pointer);
+    lastMove=e.timeStamp;velocity=0;release=null;
     previous=point(e);const cuts=[];touch(previous.x,previous.y,cuts);respond(cuts);
   };
   surface.onpointermove=e=>{
     if(e.pointerId!==pointer || kind!=='soap') return;
     const end=point(e), dx=end.x-previous.x,dy=end.y-previous.y;
     const cuts=[];
+    // Canvas units per millisecond, independent of phone display size.
+    const dt=Math.max(4,e.timeStamp-lastMove);
+    const target=Math.min(1,Math.hypot(dx,dy)/dt/1.65);
+    velocity+= (target-velocity)*(1-Math.exp(-dt/25));
+    lastMove=e.timeStamp;
     const steps=Math.ceil(Math.hypot(dx,dy)/20);
     for(let n=1;n<=steps;n++) touch(previous.x+dx*n/steps,previous.y+dy*n/steps,cuts);
     respond(cuts);
     previous=end;
   };
-  surface.onlostpointercapture=e=>{if(pointer===e.pointerId)pointer=null;};
+  surface.onpointerup=e=>{
+    if(e.pointerId!==pointer) return;
+    if(release && adaptive && tray.open && !document.hidden) {
+      const held=Math.min(1,(performance.now()-release.at)/650);
+      LAB.combat.sfx('tray_release',{x:release.x,held,volume:Number(byId('volume').value)/100});
+    }
+    release=null;pointer=null;
+  };
+  surface.onlostpointercapture=surface.onpointercancel=e=>{
+    if(pointer===e.pointerId){pointer=null;release=null;}
+  };
   byId('real-open').onclick=()=>{tray.showModal();reset(kind);};
   byId('real-reset').onclick=()=>reset(kind);
   byId('real-close').onclick=()=>tray.close();

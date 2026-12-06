@@ -7,7 +7,7 @@ root = Path('../lumina-sfx-source')
 out = Path('studio/sound')
 catalog = json.loads((root/'sources/recordings.json').read_text(encoding='utf8'))['sources']
 clips, credits = {}, []
-for key, stem, duration in [('shell','eggshell-pinch',.172),('snow','packed-snow-footstep',.146)]:
+for key, stem, duration in [('shell','eggshell-pinch',.172),('snow','packed-snow-footstep',.146),('air','atlas-bubbles',.165)]:
     entry = next(e for e in catalog if e['file']==f'recipes/_recordings/{stem}.ts')
     assert entry['license']=='CC0-1.0'
     text = (root/entry['file']).read_text(encoding='utf8').split('takes: [')[1]

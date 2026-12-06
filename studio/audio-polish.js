@@ -152,6 +152,13 @@
     const t = c.currentTime, x = at.x;
 
     switch (kind) {
+      case 'tray_release': {
+        // The exposed core returns when the finger actually lifts.
+        const h=at.held;
+        texture(c,'bari_air',t+.018,x,.14+.11*h,1.12-.23*h,Math.floor(take/2),at.volume);
+        texture(c,'bari_soft',t+.041,x,.10+.08*h,1.21-.13*h,take,at.volume);
+        return;
+      }
       case 'tray_land': {
         const wax=at.material==='wax';
         texture(c,wax?'bari_shell':'soap_clack',t,at.x,wax ? .19 : .14,
@@ -171,14 +178,17 @@
           if (at.detail && L.audio.materialTake?.('synth_bari_shell',0)) {
             if (m==='soap') {
               const cuts=at.cuts || [x], n=Math.min(3,cuts.length);
+              const v=at.adaptive ? at.velocity : 0;
+              const spacing=at.adaptive ? .032-.019*v : .021;
+              const rate=at.adaptive ? .79+.36*v : speed;
               for(let i=0;i<n;i++) {
                 const pos=cuts[Math.round(i*(cuts.length-1)/Math.max(1,n-1))];
                 const gain=weight/Math.sqrt(n);
-                texture(c,'bari_snow',t+i*.021,pos,.42*gain,speed+i*.04,take+i);
-                texture(c,'bari_micro',t+.009+i*.021,pos,.21*gain,1.07+i*.06);
+                texture(c,'bari_snow',t+i*spacing,pos,(at.adaptive ? .48-.16*v : .42)*gain,rate+i*.04,take+i);
+                texture(c,'bari_micro',t+.009+i*spacing,pos,(at.adaptive ? .14+.16*v : .21)*gain,1.07+i*.06);
               }
-              texture(c,'soap_cut',t,x,.22*weight,speed);
-              texture(c,'soap_crumble',t+.064,cuts[cuts.length-1],.18*weight,speed);
+              texture(c,'soap_cut',t,x,.22*weight,rate);
+              texture(c,'soap_crumble',t+.064,cuts[cuts.length-1],.18*weight,rate);
             } else if (!at.broken) {
               texture(c,'bari_soft',t,x,.24,.84);
               texture(c,'bari_snap',t+.016,x,.38,1.07);
@@ -189,7 +199,7 @@
               texture(c,'bari_break',t+.009,x,.34,speed);
               texture(c,'bari_shell',t+.044,x+45,.33,1.16,take+1);
               texture(c,'wax_cut',t+.018,x,.22,speed);
-              texture(c,'bari_soft',t+.094,x,.22,.89);
+              texture(c,'bari_soft',t+.094,x,at.adaptive ? .12 : .22,.89);
               tone(c,t,.13,300,108,.08,x);
             }
             return;

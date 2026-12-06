@@ -58,6 +58,29 @@
           "frames24k": 3504
         }
       ]
+    },
+    {
+      "file": "recipes/_recordings/atlas-bubbles.ts",
+      "title": "Aquatic sound of some bubble in a swimming pool (underwater recording)",
+      "author": "felix.blume",
+      "url": "https://freesound.org/people/felix.blume/sounds/208816/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 20500,
+      "takes": [
+        {
+          "frames": 53300,
+          "sha256": "32ca360b78ee380a0688813e808c6e980a7019e3b7d074c1bf57c1dec80e814f",
+          "offset24k": 51660,
+          "frames24k": 3960
+        },
+        {
+          "frames": 43050,
+          "sha256": "eaea978dad0449516e0321667ed695216efe891f0c7fe482957ec03826f40880",
+          "offset24k": 7620,
+          "frames24k": 3960
+        }
+      ]
     }
   ]
 }
