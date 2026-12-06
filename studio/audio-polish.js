@@ -152,6 +152,30 @@
     const t = c.currentTime, x = at.x;
 
     switch (kind) {
+      case 'tray_after': {
+        const h=at.adaptive?at.amount:.45;
+        take++;
+        const play=(name,delay,gain,rate)=>texture(c,name,t+delay,x,gain,rate,take,at.volume);
+        switch(at.action) {
+          case 'crystal':
+            play('kohaku_crust',0,.52,1.04);play('kohaku_cut',.014,.54,.94);
+            play('bari_shell',.053,.29,1.22);break;
+          case 'jelly':
+            play('kohaku_inner',0,.6,.84);play('jelly_blip',.047,.26,.79);break;
+          case 'wobble':
+            play('jelly_blip',0,.49,1.08-.26*h);play('bari_air',.064,.22,.96-.15*h);break;
+          case 'knead':
+            play('bari_soft',0,.35,.74);play('sponge_press',.017,.4,.84);break;
+          case 'restore':
+            play('sponge_drip',0,.38,1.14-.32*h);play('bari_soft',.028,.23,1.11-.2*h);break;
+          case 'pack':
+            play('soap_cut',0,.32,.72);play('soap_clack',.073,.48,.78);break;
+          case 'scatter':
+            play('soap_crumble',0,.7,.82);play('bari_snow',.025,.33,1.12);
+            play('chalk_dust',.064,.52,.91);break;
+        }
+        return;
+      }
       case 'tray_powder': {
         // A short brittle onset gives way to a dry, fine tail. Bound dense swipes.
         const n=Math.min(3,at.count),v=at.velocity;

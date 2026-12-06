@@ -5,11 +5,13 @@
   const en = window.StudioLanguage.en;
   const label = (ja, english) => en ? english : ja;
   const art = {
+    kohaku: {hint:label('琥珀糖をタップして殻を割る','Tap the candy to crack its shell.')},
     soap: { bounds: [109,120,1146,1148], hint: label('石鹸を指でなぞって削る','Trace across the soap to shave it.') },
     wax: { bounds: [78,67,1194,1213], hint: label('ロウを同じ場所で2回押すと割れます','Press a spot twice to snap the wax.') }
   };
   if (en) {
     byId('real-open').textContent = 'Touch realistic materials';
+    tray.querySelector('[data-real=kohaku]').textContent='Candy';
     byId('real-title').textContent = 'Realistic materials';
     surface.setAttribute('aria-label','Break material with your finger');
     tray.querySelector('[data-real=soap]').textContent = 'Soap';
@@ -33,7 +35,144 @@
     b.onclick=()=>selectMix(b.dataset.mix==='touch');
   });
   selectMix(detail);
+  // The same finger can revisit an exposed centre without breaking another cell.
+  let core=null, gather=null, cake=null, candies=[];
+  const hint=(ja,english)=>{byId('real-hint').textContent=label(ja,english);};
+  function cue(action,x,amount=0) {
+    const current=pieces;
+    const play=()=>{
+      if(tray.open && current===pieces && !document.hidden)
+        LAB.combat.sfx('tray_after',{action,x:x*720/640,amount,adaptive,volume:Number(byId('volume').value)/100});
+    };
+    if(LAB.audio.context?.state==='running') play();
+    else LAB.audio.unlock().then(ok=>{if(ok) play();});
+  }
+  function pressCore(x,y,cell) {
+    core={x,y,cell,start:performance.now()};
+    cue(kind==='wax'?'knead':'jelly',x);
+    draw();
+  }
+  function pressure(now) {
+    if(!core) return 0;
+    if(reduced.matches) return core.end===undefined?1:0;
+    if(core.end===undefined) return Math.min(1,(now-core.start)/115);
+    const t=(now-core.end)/350;
+    return t>=1?0:core.depth*Math.cos(t*9)*Math.exp(-4*t);
+  }
+  function drawCore(now) {
+    if(!core) return false;
+    const d=pressure(now);
+    if(core.end!==undefined && (reduced.matches || now-core.end>=350)) {core=null;return false;}
+    if(kind==='wax') {
+      ctx.save();ctx.clip(core.cell.shape);
+      ctx.translate(core.x,core.y);ctx.scale(1+.18*d,1-.26*d);
+      const g=ctx.createRadialGradient(0,0,1,0,0,56);
+      g.addColorStop(0,'#9e5125aa');g.addColorStop(.63,'#d8814244');
+      g.addColorStop(.8,'#fff5c8bb');g.addColorStop(1,'#ffdda000');
+      ctx.globalAlpha=Math.min(1,Math.abs(d));ctx.fillStyle=g;ctx.fillRect(-56,-56,112,112);ctx.restore();
+    }
+    return !reduced.matches && (core.end!==undefined || now-core.start<120);
+  }
+  function makeCandy() {
+    const hues=[352,37,172,203,326,19,42,163,265];
+    return hues.map((h,i)=>{
+      const x=127+i%3*193,y=126+Math.floor(i/3)*194;
+      const points=Array.from({length:8},(_,j)=>{
+        const a=(j+.5)*Math.PI/4+i*.073,r=79+Math.sin(i*12+j*7)*10;
+        return [x+Math.cos(a)*r,y+Math.sin(a)*r];
+      });
+      const shape=new Path2D();
+      points.forEach(([u,v],j)=>j?shape.lineTo(u,v):shape.moveTo(u,v));shape.closePath();
+      return {h,x,y,points,shape};
+    });
+  }
+  function drawCandy(now) {
+    let moving=drawCore(now);
+    for(const c of candies) {
+      const {x,y,h,shape,points}=c;
+      const opened=c.at!==undefined;
+      const d=core?.cell===c?pressure(now):0;
+      ctx.save();
+      ctx.fillStyle='#95523232';ctx.beginPath();ctx.ellipse(x,y+63,77,19,0,0,Math.PI*2);ctx.fill();
+      ctx.translate(x,y+18*d);ctx.scale(1+.24*d,1-.35*d);ctx.translate(-x,-y);
+      const g=ctx.createRadialGradient(x-24,y-34,6,x,y,89);
+      g.addColorStop(0,'hsl('+h+' 100% 92%)');g.addColorStop(.56,'hsl('+h+' 83% 67%)');
+      g.addColorStop(.87,'hsl('+h+' 78% 48%)');g.addColorStop(1,'hsl('+h+' 94% 79%)');
+      ctx.fillStyle=g;ctx.shadowColor='#76332444';ctx.shadowBlur=12;ctx.shadowOffsetY=9;
+      if(opened) {ctx.beginPath();ctx.ellipse(x,y,69,65,0,0,Math.PI*2);ctx.fill();}
+      else ctx.fill(shape);
+      ctx.shadowColor='transparent';
+      if(!opened) {
+        ctx.save();ctx.clip(shape);
+        for(let j=0;j<8;j++) {
+          ctx.beginPath();ctx.moveTo(...points[j]);ctx.lineTo(...points[(j+1)%8]);ctx.lineTo(x+8,y-9);
+          ctx.fillStyle=['#ffffff55','#ffffff22','#7c274014','#ffffff77'][j%4];ctx.fill();
+        }
+        for(let j=0;j<110;j++) {
+          ctx.fillStyle=j%3?'#ffffff91':'#fff7df';ctx.fillRect(x+Math.sin(j*51+h)*76,y+Math.cos(j*17)*76,2+j%3,2);
+        }
+        ctx.strokeStyle='#fffcf1b5';ctx.lineWidth=10;ctx.stroke(shape);ctx.restore();
+      }
+      ctx.fillStyle='#ffffffaa';ctx.beginPath();ctx.ellipse(x-26,y-32,19,8,-.57,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+      if(!opened || reduced.matches) continue;
+      const t=(now-c.at)/480;
+      if(t>=1) continue;
+      moving=true;ctx.save();ctx.globalAlpha=1-t;
+      for(const [u,v] of points) {
+        ctx.fillStyle='hsl('+h+' 95% 85%)';ctx.beginPath();
+        const a=u+(u-x)*t*.67,b=v-55*t+148*t*t;
+        ctx.moveTo(a,b);ctx.lineTo(a+15,b+3);ctx.lineTo(a-6,b+17);ctx.fill();
+      }
+      ctx.restore();
+    }
+    if(moving) frame=requestAnimationFrame(draw);
+  }
+  function candyTouch(x,y) {
+    const c=candies.find(c=>c.at===undefined?ctx.isPointInPath(c.shape,x,y):((x-c.x)/69)**2+((y-c.y)/65)**2<=1);
+    if(!c) return;
+    if(c.at!==undefined) {pressCore(x,y,c);return;}
+    c.at=performance.now();cue('crystal',x);
+    hint('丸いゼリーを押して、離してみよう','Press the round jelly and let go.');
+    draw();
+  }
+  function pileTouch(x,y) {
+    if(cake && Math.hypot(x-cake.x,y-676)<65) {
+      for(const q of cake.dust) {q.crushed=performance.now();q.drift=0;q.from=cake.x;q.packed=false;}
+      cue('scatter',x);cake=null;
+      hint('粉を長押しすると、また固まるよ','Hold the powder to pack it again.');
+      draw();return true;
+    }
+    const dust=pieces.flatMap(p=>p.chips||[]).filter(q=>q.crushed!==undefined);
+    if(cake || !dust.length || !dust.some(q=>Math.hypot(x-q.restX,y-q.restY)<52)) return false;
+    gather={x:Math.max(58,Math.min(582,x)),start:performance.now(),dust};
+    draw();return false;
+  }
+  function drawPile(now) {
+    if(gather && now-gather.start>=480) {
+      cake=gather;gather=null;for(const q of cake.dust) q.packed=true;cue('pack',cake.x);
+      hint('固まった石鹸をタップして崩す','Tap the packed soap to crumble it.');
+    }
+    const pile=cake||gather;
+    if(!pile) return false;
+    const t=cake?1:Math.min(1,(now-pile.start)/480);
+    ctx.save();ctx.translate(pile.x,676);
+    ctx.strokeStyle='#fff9ea';ctx.lineWidth=5;ctx.beginPath();ctx.arc(0,0,48,-Math.PI/2,Math.PI*(2*t-.5));ctx.stroke();
+    if(cake) {
+      const g=ctx.createRadialGradient(-14,-17,1,0,0,45);
+      g.addColorStop(0,'#fff1e6');g.addColorStop(.6,'#ffa9bf');g.addColorStop(1,'#d86985');
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,42,0,Math.PI*2);ctx.fill();
+      for(let i=0;i<85;i++) {
+        ctx.fillStyle=i%2?'#ffedefaa':'#da607766';
+        ctx.fillRect(Math.cos(i*8)*Math.sqrt(i)*4,Math.sin(i*8)*Math.sqrt(i)*4,3,3);
+      }
+    }
+    ctx.restore();return !!gather;
+  }
+
   function reset(next) {
+    core=gather=cake=null;
+    candies=next==='kohaku'?makeCandy():[];
     kind = next;
     // Keep the pile below the cuttable surface, even on a small screen.
     surface.height=kind==='soap'?740:640;
@@ -67,6 +206,10 @@
     }
     tray.querySelectorAll('[data-real]').forEach(btn => btn.setAttribute('aria-pressed',String(btn.dataset.real===kind)));
     byId('real-hint').textContent = art[kind].hint;
+    if(kind==='kohaku') {
+      surface.setAttribute('aria-label',art.kohaku.hint);
+      image=null;draw();return;
+    }
     if (!cache.has(kind)) {
       const img = new Image();
       img.onload = draw;
@@ -105,11 +248,15 @@
   }
   // Powder stays until the tray is reset. Every chip owns just one burst.
   function powder(q,now) {
+    if(q.packed) return false;
     const t=reduced.matches?1:Math.min(1,(now-q.crushed)/330);
+    const pull=gather && !reduced.matches ? Math.min(1,(now-gather.start)/480)**2 : 0;
+    const origin=q.from===undefined?0:1-t;
+    const baseX=q.restX+((q.from??q.restX)-q.restX)*origin+((gather?.x??q.restX)-q.restX)*pull;
     const spread=1-(1-t)**3;
     for(let i=0;i<10;i++) {
       const seed=q.x*3+q.y+i*23;
-      const x=q.restX+spread*(Math.sin(seed)*24+q.drift);
+      const x=baseX+spread*(Math.sin(seed)*24+q.drift);
       const y=q.restY+spread*(Math.cos(seed*1.7)*11+9)-Math.sin(t*Math.PI)*(8+i*1.8);
       const r=(i%4+2)*(.95-.36*t);
       ctx.fillStyle=['#c67482','#fff3ec','#f996ae','#ffd4dc'][i%4];
@@ -140,6 +287,7 @@
     cancelAnimationFrame(frame);
     if (!tray.open) return;
     ctx.clearRect(0,0,640,surface.height);
+    if(kind==='kohaku') {drawCandy(performance.now());return;}
     if (!image?.naturalWidth) return;
     const [x,y,right,bottom] = art[kind].bounds;
     const now=performance.now(), wax=kind==='wax';
@@ -153,6 +301,7 @@
     shade.addColorStop(1,wax?'#e09e65ed':'#e2ccbdd9');
     ctx.fillStyle=shade;ctx.fillRect(0,0,640,640);
     ctx.globalCompositeOperation='source-over';
+    if(wax && core && drawCore(now)) moving=true;
     const exposed=new Path2D();
     for(const p of pieces) if(p.at!==null) exposed.addPath(p.shape);
     ctx.save();ctx.clip(exposed);
@@ -233,10 +382,9 @@
     }
     if(hinted && !moving && !pieces.some(p=>p.chips?.some(q=>q.restX!==undefined && q.crushed===undefined))) {
       hinted=false;
-      byId('real-hint').textContent=pieces.some(p=>p.at===null)
-        ? label('もう一度削って、破片を集める','Shave again to collect more chips.')
-        : label('全部粉にできた！「置き直す」で再開','All powdered! Reset to start again.');
+      hint('粉を長押しして集めよう','Hold the powder to pack it together.');
     }
+    if(!wax && drawPile(now)) moving=true;
     if (moving) frame=requestAnimationFrame(draw);
   }
   function point(e) {
@@ -255,6 +403,7 @@
       p.landing=p.chips[kind==='soap'?7:0];
     }
     p.pressed=performance.now();
+    if(kind==='wax' && broken) hint('殻が取れたところを何度も押せるよ','Press the exposed centre again.');
     if (adaptive && kind==='wax' && broken) release={x:x*720/640,at:p.at};
     cuts.push({x:x*720/640,broken,velocity});
   }
@@ -281,9 +430,15 @@
     LAB.audio.unlock();pointer=e.pointerId;stroke++;surface.setPointerCapture(pointer);
     lastMove=e.timeStamp;velocity=0;release=null;
     previous=point(e);
+    if(kind==='kohaku') {candyTouch(previous.x,previous.y);return;}
+    if(kind==='wax' && insideArt(kind,previous.x,previous.y)) {
+      const cell=pieces.find(p=>p.at!==null && ctx.isPointInPath(p.shape,previous.x,previous.y));
+      if(cell) {pressCore(previous.x,previous.y,cell);return;}
+    }
     // A fresh gesture in the pile never cuts the bar, or vice versa.
     crushing=kind==='soap' && previous.y>600;
     const cuts=[];
+    if(crushing && pileTouch(previous.x,previous.y)) return;
     if(crushing) {crush(previous.x,previous.y,cuts);crumble(cuts);}
     else {touch(previous.x,previous.y,cuts);respond(cuts);}
   };
@@ -291,6 +446,7 @@
     if(e.pointerId!==pointer || kind!=='soap') return;
     const end=point(e), dx=end.x-previous.x,dy=end.y-previous.y;
     const cuts=[];
+    if(gather && Math.hypot(end.x-gather.x,end.y-gather.y)>38) gather=null;
     // Canvas units per millisecond, independent of phone display size.
     const dt=Math.max(4,e.timeStamp-lastMove);
     const target=Math.min(1,Math.hypot(dx,dy)/dt/1.65);
@@ -304,6 +460,13 @@
   };
   surface.onpointerup=e=>{
     if(e.pointerId!==pointer) return;
+    gather=null;
+    if(core && core.end===undefined) {
+      const now=performance.now();
+      core.depth=Math.max(.55,pressure(now));core.end=now;
+      cue(kind==='wax'?'restore':'wobble',core.x,Math.min(1,(now-core.start)/600));
+      draw();
+    }
     if(release && adaptive && tray.open && !document.hidden) {
       const held=Math.min(1,(performance.now()-release.at)/650);
       LAB.combat.sfx('tray_release',{x:release.x,held,volume:Number(byId('volume').value)/100});
@@ -311,12 +474,12 @@
     release=null;pointer=null;
   };
   surface.onlostpointercapture=surface.onpointercancel=e=>{
-    if(pointer===e.pointerId){pointer=null;release=null;}
+    if(pointer===e.pointerId){pointer=null;release=core=gather=null;draw();}
   };
   byId('real-open').onclick=()=>{tray.showModal();reset(kind);};
   byId('real-reset').onclick=()=>reset(kind);
   byId('real-close').onclick=()=>tray.close();
-  tray.onclose=()=>{cancelAnimationFrame(frame);pointer=null;};
+  tray.onclose=()=>{cancelAnimationFrame(frame);pointer=null;core=gather=release=null;};
   tray.querySelectorAll('[data-real]').forEach(btn=>btn.onclick=()=>reset(btn.dataset.real));
   // Downsampled alpha from each cropped WebP keeps transparent margins silent, including offline.
   const masks = {"soap": ["7ffffffe", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "7ffffffe"], "wax": ["00018000", "00038000", "0007c000", "001ffc00", "007fff00", "01ffff80", "03ffffc0", "07fffff0", "0ffffff8", "1ffffff8", "3ffffffc", "3ffffffc", "7ffffffe", "7fffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "fffffffe", "7ffffffe", "7ffffffc", "3ffffffc", "1ffffff8", "0ffffff0", "07ffffe0", "03ffffc0", "00ffff00", "001ff800"]};
