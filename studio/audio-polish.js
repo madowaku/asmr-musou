@@ -152,6 +152,21 @@
     const t = c.currentTime, x = at.x;
 
     switch (kind) {
+      case 'tray_powder': {
+        // A short brittle onset gives way to a dry, fine tail. Bound dense swipes.
+        const n=Math.min(3,at.count),v=at.velocity;
+        const gain=(.85+.15*Math.min(1,at.count/6))/Math.sqrt(n);
+        take++;
+        for(let i=0;i<n;i++) {
+          const pos=x+(i-(n-1)/2)*44;
+          const when=t+i*(.023-.012*v);
+          texture(c,'grain_soap',when,pos,.41*gain,1.05+.33*v+i*.06,take+i,at.volume);
+          texture(c,'bari_micro',when+.004,pos,.24*gain,1.23+.21*v+i*.08,take+i,at.volume);
+        }
+        texture(c,'soap_crumble',t+.015,x,.37,1.12+.35*v,take,at.volume);
+        texture(c,'chalk_dust',t+.038,x,.51,1.04+.25*v,take,at.volume);
+        return;
+      }
       case 'tray_release': {
         // The exposed core returns when the finger actually lifts.
         const h=at.held;

@@ -16,6 +16,7 @@
     tray.querySelector('[data-real=wax]').textContent = 'Wax';
   }
   let kind = 'soap', pieces = [], image, frame = 0, pointer = null, previous;
+  let crushing=false, lastCrush=-Infinity, hinted=false;
   const cache = new Map();
   const mixButtons=tray.querySelectorAll('[data-mix]');
   const available=!!window.FracturePCM && new URLSearchParams(location.search).get('sound')!=='A';
@@ -34,6 +35,13 @@
   selectMix(detail);
   function reset(next) {
     kind = next;
+    // Keep the pile below the cuttable surface, even on a small screen.
+    surface.height=kind==='soap'?740:640;
+    crushing=hinted=false;
+    lastCrush=-Infinity;
+    surface.setAttribute('aria-label',kind==='soap'
+      ? label('石鹸を削り、下の破片をなぞって粉にする','Shave soap, then rub the fallen chips into powder')
+      : label('ロウを同じ場所で2回押す','Press the same spot twice to break the wax'));
     pointer = null; release=null;
     pieces = [];
     lastLanding=-Infinity;
@@ -89,16 +97,49 @@
       }
       const vx=(x-p.cx)*1.4+Math.sin(i*19+p.x)*88;
       const vy=60+Math.abs(Math.sin(i*7+p.y))*125;
-      const floor=590+Math.sin(i*13+p.x)*18;
+      const floor=wax ? 590+Math.sin(i*13+p.x)*18 : 673+Math.sin(i*13+p.x+p.y)*24;
       const land=(vy+Math.sqrt(vy*vy+3600*Math.max(0,floor-y)))/1800;
       chips.push({path,x,y,vx,vy,land,spin:Math.sin(i*31+p.cy)*4,delay:i*.006});
     }
     return chips;
   }
+  // Powder stays until the tray is reset. Every chip owns just one burst.
+  function powder(q,now) {
+    const t=reduced.matches?1:Math.min(1,(now-q.crushed)/330);
+    const spread=1-(1-t)**3;
+    for(let i=0;i<10;i++) {
+      const seed=q.x*3+q.y+i*23;
+      const x=q.restX+spread*(Math.sin(seed)*24+q.drift);
+      const y=q.restY+spread*(Math.cos(seed*1.7)*11+9)-Math.sin(t*Math.PI)*(8+i*1.8);
+      const r=(i%4+2)*(.95-.36*t);
+      ctx.fillStyle=['#c67482','#fff3ec','#f996ae','#ffd4dc'][i%4];
+      ctx.fillRect(x-r,y-r,r*2,r*1.5);
+    }
+    return t<1;
+  }
+  function crush(x,y,hits) {
+    for(const p of pieces) if(p.chips) for(const q of p.chips) {
+      if(q.restX===undefined || q.crushed!==undefined ||
+          Math.hypot(x-q.restX,y-q.restY)>39) continue;
+      q.crushed=performance.now();
+      q.drift=Math.max(-15,Math.min(15,(x-previous.x)*.45));
+      hits.push(q.restX);
+    }
+  }
+  function crumble(hits) {
+    if(!hits.length) return;
+    const now=performance.now();
+    if(now-lastCrush>=35) {
+      lastCrush=now;
+      LAB.combat.sfx('tray_powder',{x:hits.reduce((a,b)=>a+b,0)/hits.length*720/640,
+        count:hits.length,velocity:adaptive?velocity:.45,volume:Number(byId('volume').value)/100});
+    }
+    draw();
+  }
   function draw() {
     cancelAnimationFrame(frame);
     if (!tray.open) return;
-    ctx.clearRect(0,0,640,640);
+    ctx.clearRect(0,0,640,surface.height);
     if (!image?.naturalWidth) return;
     const [x,y,right,bottom] = art[kind].bounds;
     const now=performance.now(), wax=kind==='wax';
@@ -144,6 +185,10 @@
     }
     for(const p of pieces) if(p.at!==null) {
       for(const q of p.chips) {
+        if(q.crushed!==undefined) {
+          if(powder(q,now)) moving=true;
+          continue;
+        }
         const age=reduced.matches?2:Math.max(0,(now-p.at)/1000-q.delay);
         const t=Math.min(q.land,age),settle=Math.min(1,Math.max(0,(age-q.land)/.16));
         if(settle<1) moving=true;
@@ -162,15 +207,41 @@
         ctx.translate(Math.max(28,Math.min(612,q.x+q.vx*t)),q.y-q.vy*t+900*t*t-8*Math.sin(settle*Math.PI));
         ctx.rotate(q.spin*(t+settle*.06));
         ctx.scale(size,size*(wax?1-.63*Math.min(1,t/.35):.88));
-        ctx.translate(-q.x,-q.y);ctx.clip(p.shape);ctx.clip(q.path);paint();
+        ctx.translate(-q.x,-q.y);
+        if(!wax && settle===1 && !q.checked) {
+          q.checked=true;
+          // Intersect the chip rectangle with the irregular cut cell before hit testing.
+          const matrix=ctx.getTransform();
+          let sx=0,sy=0,n=0;
+          for(let u=q.x-15;u<=q.x+15;u+=6) for(let v=q.y-21;v<=q.y+21;v+=6) {
+            const px=matrix.a*u+matrix.c*v+matrix.e,py=matrix.b*u+matrix.d*v+matrix.f;
+            if(ctx.isPointInPath(p.shape,px,py) && insideArt(kind,u,v)) {
+              sx+=px;sy+=py;n++;
+            }
+          }
+          if(n) {
+            q.restX=sx/n;q.restY=sy/n;
+            if(!hinted) {
+              hinted=true;
+              byId('real-hint').textContent=label('下にたまった破片をなぞって粉にする','Rub the fallen chips into powder.');
+            }
+          }
+        }
+        ctx.clip(p.shape);ctx.clip(q.path);paint();
         ctx.strokeStyle='#fff7d99c';ctx.lineWidth=3;ctx.stroke(q.path);ctx.restore();
       }
+    }
+    if(hinted && !moving && !pieces.some(p=>p.chips?.some(q=>q.restX!==undefined && q.crushed===undefined))) {
+      hinted=false;
+      byId('real-hint').textContent=pieces.some(p=>p.at===null)
+        ? label('もう一度削って、破片を集める','Shave again to collect more chips.')
+        : label('全部粉にできた！「置き直す」で再開','All powdered! Reset to start again.');
     }
     if (moving) frame=requestAnimationFrame(draw);
   }
   function point(e) {
     const rect=surface.getBoundingClientRect();
-    return {x:(e.clientX-rect.left)*640/rect.width,y:(e.clientY-rect.top)*640/rect.height};
+    return {x:(e.clientX-rect.left)*640/rect.width,y:(e.clientY-rect.top)*surface.height/rect.height};
   }
   function touch(x,y,cuts) {
     if (!image?.naturalWidth || !insideArt(kind,x,y)) return;
@@ -209,7 +280,12 @@
     if (pointer!==null || e.button!==0) return;
     LAB.audio.unlock();pointer=e.pointerId;stroke++;surface.setPointerCapture(pointer);
     lastMove=e.timeStamp;velocity=0;release=null;
-    previous=point(e);const cuts=[];touch(previous.x,previous.y,cuts);respond(cuts);
+    previous=point(e);
+    // A fresh gesture in the pile never cuts the bar, or vice versa.
+    crushing=kind==='soap' && previous.y>600;
+    const cuts=[];
+    if(crushing) {crush(previous.x,previous.y,cuts);crumble(cuts);}
+    else {touch(previous.x,previous.y,cuts);respond(cuts);}
   };
   surface.onpointermove=e=>{
     if(e.pointerId!==pointer || kind!=='soap') return;
@@ -221,8 +297,9 @@
     velocity+= (target-velocity)*(1-Math.exp(-dt/25));
     lastMove=e.timeStamp;
     const steps=Math.ceil(Math.hypot(dx,dy)/20);
-    for(let n=1;n<=steps;n++) touch(previous.x+dx*n/steps,previous.y+dy*n/steps,cuts);
-    respond(cuts);
+    const act=crushing?crush:touch;
+    for(let n=1;n<=steps;n++) act(previous.x+dx*n/steps,previous.y+dy*n/steps,cuts);
+    if(crushing) crumble(cuts); else respond(cuts);
     previous=end;
   };
   surface.onpointerup=e=>{
