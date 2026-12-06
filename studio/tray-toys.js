@@ -1,5 +1,5 @@
 /* Finger-only materials. The tray owns pointer capture, animation and audio. */
-window.makeTrayToy = function(kind, c, cue, hint, reduced) {
+window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint) {
   const disk=(x,y,r,fill)=>{
     c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.fillStyle=fill; c.fill();
   };
@@ -216,11 +216,23 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
       while(trail.length>2 && travel-trail[trail.length-2].s>2100) trail.pop();
       finger=point;
     }
-    function anchors() {
+    let closed=false,grab=null;
+    function canClose() {
+      const start=trail[trail.length-1];
+      if(!start || travel<245 || travel>2040 || Math.hypot(start.x-finger.x,start.y-finger.y)>48) return false;
+      // Enclosed area rejects strokes that simply retrace the same line.
+      let area2=0;
+      for(let i=1;i<trail.length;i++) {
+        const a=trail[i-1],b=trail[i];
+        area2+=(a.x-start.x)*(b.y-start.y)-(a.y-start.y)*(b.x-start.x);
+      }
+      return Math.abs(area2)>travel*travel*.048;
+    }
+    function anchors(spacing=30,limit=70) {
       const result=[];
       let j=0;
-      for(let i=0;i<70 && i*30<=travel;i++) {
-        const s=travel-i*30;
+      for(let i=0;i<limit && i*spacing<=travel;i++) {
+        const s=travel-i*spacing;
         while(j+1<trail.length && trail[j+1].s>s) j++;
         const a=trail[j],b=trail[j+1]||a;
         const f=(a.s-s)/(a.s-b.s||1);
@@ -228,19 +240,52 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
       }
       return result;
     }
+    function attach(end,dist) {
+      let nearest=null;
+      for(const b of beads) if(b.slot===undefined) {
+        const d=Math.hypot(end.x-b.x,end.y-b.y);
+        if(d<dist) {nearest=b;dist=d;}
+      }
+      if(!nearest) return false;
+      nearest.slot=chain.length;nearest.clicked=false;
+      nearest.vx=nearest.vy=0;chain.push(nearest);
+      return true;
+    }
+    function closeLoop() {
+      trace(trail[trail.length-1]);
+      const n=Math.round(travel/31),targets=anchors(travel/n,n);
+      while(chain.length>n) delete chain.pop().slot;
+      for(const [i,target] of targets.entries()) {
+        if(i===chain.length) attach(target,Infinity);
+        Object.assign(chain[i],target);
+      }
+      closed=true;loopHint(true);
+      cue('loopClose',finger.x,n/70);
+      finger=null;
+    }
+    function dragLoop(p) {
+      const dx=p.x-grab.x,dy=p.y-grab.y;
+      if(Math.hypot(dx,dy)<10 && !grab.moved) return;
+      grab.moved=true;
+      const x=Math.max(grab.left,Math.min(grab.right,dx));
+      const y=Math.max(grab.top,Math.min(grab.bottom,dy));
+      grab.distance+=Math.hypot(x-grab.dx,y-grab.dy);
+      grab.dx=x;grab.dy=y;finger=p;
+      for(const b of chain) {
+        b.x=grab.points[b.slot].x+x;b.y=grab.points[b.slot].y+y;
+      }
+      const now=performance.now();
+      if(grab.distance>=32 && now-last>80) {
+        cue('loopRoll',p.x,Math.min(1,grab.distance/100));
+        grab.distance=0;last=now;
+      }
+    }
     function link(now,dt) {
       const targets=anchors();
-      if(now>=nextLink && chain.length<targets.length) {
-        const end=targets[chain.length];
-        let nearest=null, dist=128;
-        for(const b of beads) if(b.slot===undefined) {
-          const d=Math.hypot(end.x-b.x,end.y-b.y);
-          if(d<dist) {nearest=b;dist=d;}
-        }
-        if(nearest) {
-          nearest.slot=chain.length;nearest.clicked=false;
-          nearest.vx=nearest.vy=0;chain.push(nearest);nextLink=now+47;
-        }
+      if(now>=nextLink && chain.length<targets.length && attach(targets[chain.length],128)) nextLink=now+47;
+      if(travel>=200 && travel<=2040) {
+        const start=trail[trail.length-1];
+        ring(start.x,start.y,29,canClose()?'#fff4a6':'#acfff79c',5);
       }
       const follow=reduced.matches?1:1-Math.exp(-38*dt);
       for(const b of chain) {
@@ -251,6 +296,8 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
           cue('linkBead',b.x,b.slot/69);
         }
       }
+    }
+    function paintChain() {
       // Leave a narrow channel around the string, so loose beads never mask a link.
       for(const b of beads) if(b.slot===undefined) {
         for(const q of chain) {
@@ -265,6 +312,7 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
         if(b.slot && Math.hypot(b.x-chain[b.slot-1].x,b.y-chain[b.slot-1].y)<48) c.lineTo(b.x,b.y);
         else c.moveTo(b.x,b.y);
       }
+      if(closed) c.closePath();
       c.stroke();
     }
     function repel(p,speed) {
@@ -307,17 +355,30 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
       },
       down(p){
         previous=performance.now();
+        if(closed && chain.some(b=>Math.hypot(b.x-p.x,b.y-p.y)<44)) {
+          const xs=chain.map(b=>b.x),ys=chain.map(b=>b.y);
+          grab={x:p.x,y:p.y,dx:0,dy:0,distance:0,points:chain.map(({x,y})=>({x,y})),
+            left:16-Math.min(...xs),right:624-Math.max(...xs),
+            top:16-Math.min(...ys),bottom:624-Math.max(...ys)};
+          finger=p;return;
+        }
+        if(closed) this.up(true);
         if(mode==='chain') trace(p);
         else if(mode==='repel') repel(p,.32);
         else attract(p);
       },
       move(a,b,v){
-        if(mode==='chain') trace(b);
+        if(grab) dragLoop(b);
+        else if(mode==='chain') trace(b);
         else if(mode==='repel') sweep(a,b,(x,y)=>repel({x,y},v));
         else sweep(a,b,(x,y)=>attract({x,y}));
       },
       up(cancel=false) {
         if(mode==='chain') {
+          if(!cancel && !closed && canClose()) {closeLoop();return;}
+          if(!cancel && grab?.moved) {grab=null;finger=null;return;}
+          if(closed) loopHint(false);
+          closed=false;grab=null;
           if(chain.length && !cancel) cue('unlinkBeads',chain[0].x,chain.length/70);
           for(const b of chain) {
             const prev=chain[b.slot-1]||chain[1]||b;
@@ -348,8 +409,9 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
             ring(finger.x,finger.y,40,'#ffcca377',3);
             ring(finger.x,finger.y,88,'#ffcca343',2);
           }
-          if(mode==='chain') link(now,dt);
+          if(mode==='chain' && !closed) link(now,dt);
         }
+        if(chain.length) paintChain();
         for(const b of beads) {
           if(b.slot!==undefined) {
             if(mode==='chain') continue;

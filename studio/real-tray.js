@@ -184,9 +184,14 @@
   let magnetMode='gather';
   const magnetHints={
     gather:art.magnet.hint,
-    chain:label('指で線を描いて、離すとジャラッ','Draw a chain, then lift to scatter it.'),
+    chain:label('始点に戻って離すと輪に、途中で離すとジャラッ','Return to the start to make a loop, or lift to scatter.'),
     repel:label('タップで弾く。素早くなぞると強く反発','Tap to repel. Swipe faster for a stronger push.')
   };
+  function loopHint(closed) {
+    const text=closed?label('輪の粒を引いて移動、タップでほどく','Drag a bead to move the loop. Tap to scatter.'):magnetHints.chain;
+    byId('real-hint').textContent=text;
+    surface.setAttribute('aria-label',text);
+  }
   function setMagnetMode(mode) {
     magnetMode=mode;
     toy.setMode(mode);
@@ -198,7 +203,7 @@
   if(en) byId('magnet-tools').setAttribute('aria-label','Magnet play');
   tray.querySelectorAll('[data-magnet]').forEach(b=>{
     if(en) b.textContent={gather:'Gather',chain:'Chain',repel:'Repel'}[b.dataset.magnet];
-    b.onclick=()=>{if(kind==='magnet' && pointer===null) setMagnetMode(b.dataset.magnet);};
+    b.onclick=()=>{if(kind==='magnet' && pointer===null && magnetMode!==b.dataset.magnet) setMagnetMode(b.dataset.magnet);};
   });
   function reset(next) {
     byId('magnet-tools').hidden=next!=='magnet';
@@ -215,7 +220,7 @@
     pointer = null; release=null;
     pieces = [];
     lastLanding=-Infinity;
-    toy=['ice','sand','wrap','balloon','layers','honey','magnet'].includes(kind)?window.makeTrayToy(kind,ctx,cue,hint,reduced):null;
+    toy=['ice','sand','wrap','balloon','layers','honey','magnet'].includes(kind)?window.makeTrayToy(kind,ctx,cue,hint,reduced,loopHint):null;
     tray.querySelectorAll('[data-real]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.real===kind)));
     byId('real-hint').textContent=art[kind].hint;
     if(toy) {

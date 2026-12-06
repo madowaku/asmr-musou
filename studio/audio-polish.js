@@ -189,6 +189,12 @@
             play('beadslime_plink',0,.39,1.15-.31*h);play('soap_clack',.005,.26,.93);
             tone(c,t,.094,note*1.12,note,.039,x,'sine',.002,at.volume,.012);break;
           }
+          case 'loopClose':
+            play('beadslime_plink',0,.42,1.18-.34*h);
+            [523,659,784].forEach((hz,i)=>tone(c,t+i*.046,.23,hz*1.04,hz,.034,x,'sine',.003,at.volume,.014));
+            break;
+          case 'loopRoll':
+            play('beadslime_plink',0,.26,.86+.25*h);play('soap_clack',.013,.16,.92);break;
           case 'unlinkBeads': {
             const n=Math.min(9,2+Math.ceil(at.amount*18));
             for(let i=0;i<n;i++) texture(c,'grain_beadslime',t+.011*i+.002*i*i,
