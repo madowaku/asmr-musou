@@ -184,7 +184,8 @@
             texture(c,'bari_break',start+.004,x,.17,rate*1.17,take,volume);
             texture(c,clip,start+.012,x,gain,.76+.48*size,take,volume);
             // A shorter, higher pop for smaller balloons. The color note stays in tune.
-            const duration=decay*(1.2-.4*size);
+            const swipe=at.adaptive?(at.sweep||0):0;
+            const duration=decay*(1.2-.4*size)*(1-.43*swipe);
             tone(c,start+.009,duration,hz*bend,hz,.096,x,'sine',.003,volume,.029);
             break;
           }
@@ -196,6 +197,13 @@
             play('bari_air',.084,.29,.9);play('sponge_drip',.13,.34,.91);break;
           case 'water':
             play('sponge_drip',0,.46,.74+.28*h);play('bari_air',.025,.26,1.08);break;
+          case 'collapse':
+            for(let i=0;i<5;i++) {
+              texture(c,'grain_sand',t+i*.046,x+(i-2)*35,.62+.21*h,1.06-.08*i,take+i,at.volume);
+            }
+            play('sand_settle',.092,.72,.72);play('bari_snow',.16,.26,.74);break;
+          case 'brush':
+            play('sand_settle',0,.51,.82+.34*h);play('chalk_dust',.03,.43,.93);break;
           case 'slice':
             play('sand_cut',0,.34,.76+.46*h);play('bari_snow',.008,.24,.84+.26*h);
             play('sand_settle',.058,.34,.93);break;
@@ -208,8 +216,12 @@
           case 'refill':
             play('sponge_press',0,.48,.88);play('bari_air',.07,.32,1.05);
             play('bubble_pop',.18,.29,1.24);break;
+          case 'rub':
+            play('bari_soft',0,.18,.77+.22*h);play('sponge_press',.012,.23,.85);break;
+          case 'stretch':
+            play('beadslime_stretch',0,.25,.76+.24*h);play('jelly_blip',.03,.16,.72);break;
           case 'crystal':
-            play('kohaku_crust',0,.52,1.04);play('kohaku_cut',.014,.54,.94);
+            play('kohaku_crust',0,.44+.14*h,.94+.24*h);play('kohaku_cut',.014,.57-.1*h,.88+.14*h);
             play('bari_shell',.053,.29,1.22);break;
           case 'jelly':
             play('kohaku_inner',0,.6,.84);play('jelly_blip',.047,.26,.79);break;
@@ -287,7 +299,7 @@
             } else {
               texture(c,'bari_shell',t,x,.54,speed);
               texture(c,'bari_break',t+.009,x,.34,speed);
-              texture(c,'bari_shell',t+.044,x+45,.33,1.16,take+1);
+              texture(c,'bari_shell',t+.044,x+Math.max(-95,Math.min(95,(at.offset||0)*2)),.33,1.16,take+1);
               texture(c,'wax_cut',t+.018,x,.22,speed);
               texture(c,'bari_soft',t+.094,x,at.adaptive ? .12 : .22,.89);
               tone(c,t,.13,300,108,.08,x);

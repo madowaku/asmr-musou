@@ -41,13 +41,14 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
       launch(i,125+(i%2)*104);
       launch(i,425+(i%2)*56);
     }
-    function hit(x,y) {
+    function hit(x,y,dx=0,dy=0,v=0) {
       for(let i=balloons.length-1;i>=0;i--) {
         const b=balloons[i];
         if(((x-b.x)/(b.r+4))**2+((y-b.y)/(b.r*1.17+4))**2>1) continue;
         balloons.splice(i,1);
-        bursts.push({...b,at:clock});
-        cue('balloon',b.x,(66-b.r)/20,b.h);
+        const length=Math.hypot(dx,dy)||1;
+        bursts.push({...b,at:clock,dx:dx/length*v*95,dy:dy/length*v*95});
+        cue('balloon',b.x,(66-b.r)/20,b.h,v);
         break;
       }
     }
@@ -76,7 +77,7 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
     }
     return {
       down(p){hit(p.x,p.y);},
-      move(a,b){sweep(a,b,hit);},up,
+      move(a,b,v){sweep(a,b,(x,y)=>hit(x,y,b.x-a.x,b.y-a.y,v));},up,
       draw(now) {
         const dt=Math.min(.05,(now-(previousTime??now))/1000);
         previousTime=now;clock+=dt;
@@ -106,7 +107,7 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
           ring(b.x,b.y,b.r*(reduced.matches?1:.68+t*.97),'#ffffffcc',5*(1-t));
           if(!reduced.matches) for(let j=0;j<12;j++) {
             const a=j*Math.PI/6+b.phase,r=b.r*(.38+t*(1.3+j%3*.34));
-            c.save();c.translate(b.x+Math.cos(a)*r,b.y+Math.sin(a)*r+78*t*t);
+            c.save();c.translate(b.x+Math.cos(a)*r+b.dx*t,b.y+Math.sin(a)*r+78*t*t+b.dy*t);
             c.rotate(a+t*5);c.fillStyle=j%3?'hsl('+b.h+' 89% 60%)':'white';
             c.fillRect(-7,-3,14,6);c.restore();
           }
@@ -119,6 +120,12 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
   if(kind==='wrap') {
     const bubbles=Array.from({length:49},(_,i)=>({x:62+i%7*86,y:62+Math.floor(i/7)*86,at:null}));
     const find=(x,y)=>bubbles.find(b=>Math.hypot(x-b.x,y-b.y)<41);
+    let pressed=null;
+    function yieldBubble(v) {
+      if(!pressed) return;
+      const b=pressed;pressed=null;
+      pop(b.x,b.y,v);
+    }
     function pop(x,y,v) {
       const b=find(x,y);
       if(!b || b.at!==null) return;
@@ -130,13 +137,20 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
       down(p) {
         const b=find(p.x,p.y);
         if(b && b.at!==null) hold={...b,at:performance.now()};
-        else pop(p.x,p.y,.15);
+        else if(b) pressed={...b,start:performance.now()};
       },
       move(a,b,v) {
+        if(pressed && Math.hypot(b.x-pressed.x,b.y-pressed.y)<38) return;
+        yieldBubble(v);
         if(hold && Math.hypot(b.x-hold.x,b.y-hold.y)>42) up();
         sweep(a,b,(x,y)=>pop(x,y,v));
-      },up,
+      },
+      up(cancel=false) {
+        if(!cancel && pressed) yieldBubble(Math.min(1,(performance.now()-pressed.start)/155));
+        pressed=null;up();
+      },
       draw(now) {
+        if(pressed && now-pressed.start>=155) yieldBubble(1);
         wash('#ccefe9','#78a5cf');
         let moving=false;
         for(const b of bubbles) {
@@ -154,17 +168,22 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
             const t=(now-at)/185;
             if(t<1 && !reduced.matches) {moving=true;ring(x,y,18+38*t,'rgba(255,255,255,'+(1-t)+')',5);}
           } else {
+            c.save();
+            if(pressed && pressed.x===x && pressed.y===y && !reduced.matches) {
+              const t=(now-pressed.start)/155;
+              c.translate(x,y);c.scale(1+.09*t,1-.43*t);c.translate(-x,-y);
+            }
             const g=c.createRadialGradient(x-11,y-16,1,x,y,39);
             g.addColorStop(0,'#efffff');g.addColorStop(.48,'#bce9f9');g.addColorStop(.86,'#5997c4');g.addColorStop(1,'#e7ffff');
             disk(x,y,39,g);disk(x-14,y-17,8,'#fff');disk(x-3,y-24,3,'#fff');
-            c.beginPath();c.arc(x,y,29,.55,1.61);c.strokeStyle='#fbfffcb0';c.lineWidth=4;c.stroke();
+            c.beginPath();c.arc(x,y,29,.55,1.61);c.strokeStyle='#fbfffcb0';c.lineWidth=4;c.stroke();c.restore();
           }
         }
         if(hold && progress(now)>=1) {
           moving=true;cue('refill',hold.x);up();bubbles.forEach(b=>b.at=null);
           hint('タップか横なぞり。しぼんだ粒を長押しで復活','Pop or swipe. Hold a flat bubble to refill.');
         }
-        return moving || !!hold;
+        return moving || !!hold || !!pressed;
       }
     };
   }
@@ -178,7 +197,8 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
       corners.forEach(([x,y],k)=>k?path.lineTo(x,y):path.moveTo(x,y));path.closePath();
       cells.push({path,corners,phase:0,shade:random()});
     }
-    let visited=new Set();
+    const visited=new Set();
+    let scoring=null;
     function hit(x,y,v) {
       const cell=cells.find(q=>c.isPointInPath(q.path,x,y));
       if(!cell || visited.has(cell)) return;
@@ -186,7 +206,7 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
       cell.at=performance.now();
       if(!cell.phase) {
         cell.x=x;cell.y=y;cell.phase=1;
-        hint('ひびをもう一度押す。水面も触れます','Press a crack again, then touch the water.');
+        hint('ひびをもう一度押すか、長押しで割る','Tap a crack again or hold to break through.');
         if(cell.at-last>30) {cue('fissure',x,v);last=cell.at;}
       } else {
         const breaking=cell.phase===1;
@@ -195,9 +215,20 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
       }
     }
     return {
-      down(p){visited.clear();hit(p.x,p.y,.35);},
-      move(a,b,v){sweep(a,b,(x,y)=>hit(x,y,v));},up,
+      down(p){
+        visited.clear();hit(p.x,p.y,.35);
+        const cell=[...visited][0];
+        scoring=cell?.phase===1?cell:null;
+      },
+      move(a,b,v){
+        if(scoring && Math.hypot(b.x-scoring.x,b.y-scoring.y)>20) scoring=null;
+        sweep(a,b,(x,y)=>hit(x,y,v));
+      },
+      up(){scoring=null;},
       draw(now) {
+        if(scoring && now-scoring.at>=420) {
+          visited.delete(scoring);hit(scoring.x,scoring.y,1);scoring=null;
+        }
         wash('#388eae','#10365c');
         for(let i=0;i<62;i++) ring((i*347)%640,(i*197)%640,2+i%7,'#b4faff55',1.5);
         let moving=false;
@@ -224,7 +255,8 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
             const [x,y]=q.corners[0];disk(x+(i*57)%149,y+(i*37)%137,1+i%4,'#ffffff70');
           }
           if(q.phase===1) {
-            const t=reduced.matches?1:Math.min(1,(now-q.at)/170);
+            const t=reduced.matches?1:Math.min(1,(now-q.at)/(scoring===q?370:170));
+            if(scoring===q) moving=true;
             if(t<1) moving=true;
             c.beginPath();
             q.corners.forEach(([x,y],i)=>{
@@ -256,15 +288,58 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
   let dirty=true, packing=false;
   const grains=[];
   let lastSpill=-Infinity;
+  const loose=new Uint8Array(heights.length);
+  const falling=new Map();
+  let cut=false;
+  function separate() {
+    if(!cut) return;
+    cut=false;
+    // Four-way connectivity lets two partial strokes join into a single cut.
+    const seen=new Uint8Array(heights.length),parts=[];
+    for(let k=0;k<heights.length;k++) {
+      if(seen[k] || loose[k] || heights[k]<.39) continue;
+      const part=[k];seen[k]=1;
+      for(let j=0;j<part.length;j++) {
+        const i=part[j], col=i%size;
+        for(const q of [i-size,i+size,col?i-1:-1,col<size-1?i+1:-1]) {
+          if(q>=0 && q<heights.length && !seen[q] && !loose[q] && heights[q]>=.39) {part.push(q);seen[q]=1;}
+        }
+      }
+      parts.push(part);
+    }
+    if(parts.length<2) return;
+    parts.sort((a,b)=>b.length-a.length);
+    const now=performance.now();
+    let sum=0,total=0;
+    for(const part of parts.slice(1)) {
+      if(part.length<18) continue;
+      for(const i of part) {
+        loose[i]=1;sum+=i%size;total++;
+        const delay=(i/size)*1.65+random()*88;
+        falling.set(i,{start:now+delay,from:heights[i]});
+      }
+    }
+    if(total) {
+      cue('collapse',64+sum/total*3.2,Math.min(1,Math.sqrt(total)/88));
+      hint('崩れた砂を指でならす。長押しで元通り','Smooth the loose sand. Hold to rebuild.');
+    }
+  }
   function carve(x,y,v) {
     const u=(x-64)/3.2,w=(y-64)/3.2;
-    let changed=false;
+    let changed=false, brushing=false;
     for(let j=Math.max(0,Math.floor(w-12));j<=Math.min(159,w+12);j++)
       for(let i=Math.max(0,Math.floor(u-12));i<=Math.min(159,u+12);i++) {
         const k=j*size+i,d=Math.hypot(i-u,j-w)+grit[k]*1.8;
         if(d>11) continue;
         const h=heights[k];
-        heights[k]=d<8?Math.min(h,.08+.92*(d/8)**1.8):Math.min(1.24,h+.035);
+        if(loose[k]) {
+          if(falling.has(k)) continue;
+          brushing=true;
+          heights[k]=.21+grit[k]*.06;
+        } else {
+          heights[k]=d<8?Math.min(h,.08+.92*(d/8)**1.8):h<.39?h:Math.min(1.24,h+.035);
+          if(h>=.39 && heights[k]<.39) cut=true;
+        }
         if(Math.abs(h-heights[k])>.01) changed=true;
       }
     dirty ||= changed;
@@ -276,7 +351,7 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
         size:1+random()*3,life:.22+random()*.19
       });
     }
-    if(changed && now-last>54) {cue('slice',x,v);last=now;}
+    if(changed && now-last>54) {cue(brushing?'brush':'slice',x,v);last=now;}
   }
   return {
     down(p) {
@@ -288,14 +363,30 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
       if(hold && Math.hypot(b.x-hold.x,b.y-hold.y)<13) return;
       sweep(hold||a,b,(x,y)=>carve(x,y,v));up();
     },
-    up(cancel=false){if(hold && !cancel) carve(hold.x,hold.y,.2);up();packing=false;},
+    up(cancel=false){if(hold && !cancel) carve(hold.x,hold.y,.2);
+      if(!cancel) separate();
+      cut=false;up();packing=false;},
     draw(now) {
       wash('#ffe8c7','#e5b580');
+      for(const [i,q] of falling) {
+        const t=reduced.matches?1:Math.min(1,(now-q.start)/195);
+        if(t<0) continue;
+        heights[i]=q.from+(.29+grit[i]*.35-q.from)*t*t;
+        dirty=true;
+        if(t===1) falling.delete(i);
+      }
       if(dirty) {
         for(let i=0;i<heights.length;i++) {
-          const h=heights[i],s=(h-(heights[i-1]??h)+h-(heights[i-size]??h))*129;
+          const h=heights[i],left=i%size?heights[i-1]:h;
+          const s=(h-left+h-(heights[i-size]??h))*(loose[i]?64:115);
           const light=grit[i]*41+Math.max(-63,Math.min(64,s));
-          pixels.data.set([123+113*h+light,66+114*h+light,45+69*h+light,255],4*i);
+          // Keep loose grains golden as the surface drops below the cut edge.
+          const lift=loose[i]?Math.max(0,1-h)*75:0;
+          const k=4*i;
+          pixels.data[k]=123+113*h+light+lift;
+          pixels.data[k+1]=66+114*h+light+lift*.92;
+          pixels.data[k+2]=45+69*h+light+lift*.59;
+          pixels.data[k+3]=255;
         }
         brush.putImageData(pixels,0,0);dirty=false;
       }
@@ -311,10 +402,11 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
         disk(x,y,q.size*(1-.6*t/q.life),'#ffdd97');
       }
       if(hold && progress(now)>=1) {
-        grains.length=0;
+        grains.length=0;loose.fill(0);falling.clear();cut=false;
+        hint('端まで切ると崩れるよ。長押しで元通り','Cut all the way across. Hold to rebuild.');
         cue('compact',hold.x);heights.fill(1);dirty=true;packing=true;up();
       }
-      return !!hold || dirty || grains.length>0;
+      return !!hold || dirty || grains.length>0 || falling.size>0;
     }
   };
 };

@@ -8,7 +8,7 @@
   const art = {
     balloon: {hint:label('色で音色、大きさで高さが変わるよ','Pop balloons. Color sets the tone, size sets the pitch.')},
     ice: {hint:label('指でなぞって薄氷にひびを入れる','Trace a path to crack the ice.')},
-    sand: {hint:label('砂をなぞって切る。長押しで固め直す','Slice the sand. Hold to pack it again.')},
+    sand: {hint:label('端まで切ると崩れるよ。長押しで元通り','Cut all the way across. Hold to rebuild.')},
     wrap: {hint:label('なぞって潰す。しぼんだ粒を長押しで復活','Swipe to pop. Hold a flat bubble to refill.')},
     kohaku: {hint:label('琥珀糖をタップして殻を割る','Tap the candy to crack its shell.')},
     soap: { bounds: [109,120,1146,1148], hint: label('石鹸を指でなぞって削る','Trace across the soap to shave it.') },
@@ -45,17 +45,17 @@
   // The same finger can revisit an exposed centre without breaking another cell.
   let core=null, gather=null, cake=null, candies=[];
   const hint=(ja,english)=>{byId('real-hint').textContent=label(ja,english);};
-  function cue(action,x,amount=0,hue) {
+  function cue(action,x,amount=0,hue,sweep=0) {
     const current=pieces;
     const play=()=>{
       if(tray.open && current===pieces && !document.hidden)
-        LAB.combat.sfx('tray_after',{action,x:x*720/640,amount,hue,adaptive,volume:Number(byId('volume').value)/100});
+        LAB.combat.sfx('tray_after',{action,x:x*720/640,amount,hue,sweep,adaptive,volume:Number(byId('volume').value)/100});
     };
     if(LAB.audio.context?.state==='running') play();
     else LAB.audio.unlock().then(ok=>{if(ok) play();});
   }
   function pressCore(x,y,cell) {
-    core={x,y,cell,start:performance.now()};
+    core={x,y,cell,start:performance.now(),dx:0,dy:0,travel:0,lastRub:-Infinity};
     cue(kind==='wax'?'knead':'jelly',x);
     draw();
   }
@@ -72,7 +72,7 @@
     if(core.end!==undefined && (reduced.matches || now-core.end>=350)) {core=null;return false;}
     if(kind==='wax') {
       ctx.save();ctx.clip(core.cell.shape);
-      ctx.translate(core.x,core.y);ctx.scale(1+.18*d,1-.26*d);
+      ctx.translate(core.x+core.dx*d,core.y+core.dy*d);ctx.scale(1+.18*d,1-.26*d);
       const g=ctx.createRadialGradient(0,0,1,0,0,56);
       g.addColorStop(0,'#9e5125aa');g.addColorStop(.63,'#d8814244');
       g.addColorStop(.8,'#fff5c8bb');g.addColorStop(1,'#ffdda000');
@@ -101,7 +101,7 @@
       const d=core?.cell===c?pressure(now):0;
       ctx.save();
       ctx.fillStyle='#95523232';ctx.beginPath();ctx.ellipse(x,y+63,77,19,0,0,Math.PI*2);ctx.fill();
-      ctx.translate(x,y+18*d);ctx.scale(1+.24*d,1-.35*d);ctx.translate(-x,-y);
+      ctx.translate(x+(core?.dx||0)*d,y+(18+(core?.dy||0))*d);ctx.scale(1+.24*d,1-.35*d);ctx.translate(-x,-y);
       const g=ctx.createRadialGradient(x-24,y-34,6,x,y,89);
       g.addColorStop(0,'hsl('+h+' 100% 92%)');g.addColorStop(.56,'hsl('+h+' 83% 67%)');
       g.addColorStop(.87,'hsl('+h+' 78% 48%)');g.addColorStop(1,'hsl('+h+' 94% 79%)');
@@ -128,7 +128,7 @@
       moving=true;ctx.save();ctx.globalAlpha=1-t;
       for(const [u,v] of points) {
         ctx.fillStyle='hsl('+h+' 95% 85%)';ctx.beginPath();
-        const a=u+(u-x)*t*.67,b=v-55*t+148*t*t;
+        const a=u+(u-c.hitX)*t*.67,b=v+(v-c.hitY)*t*.42-55*t+148*t*t;
         ctx.moveTo(a,b);ctx.lineTo(a+15,b+3);ctx.lineTo(a-6,b+17);ctx.fill();
       }
       ctx.restore();
@@ -139,8 +139,9 @@
     const c=candies.find(c=>c.at===undefined?ctx.isPointInPath(c.shape,x,y):((x-c.x)/69)**2+((y-c.y)/65)**2<=1);
     if(!c) return;
     if(c.at!==undefined) {pressCore(x,y,c);return;}
-    c.at=performance.now();cue('crystal',x);
-    hint('丸いゼリーを押して、離してみよう','Press the round jelly and let go.');
+    c.at=performance.now();c.hitX=x;c.hitY=y;
+    cue('crystal',x,Math.min(1,Math.hypot(x-c.x,y-c.y)/74));
+    hint('ゼリーを押して横に引っ張ってみよう','Press the jelly and pull sideways.');
     draw();
   }
   function pileTouch(x,y) {
@@ -251,8 +252,9 @@
         x=p.x+(i%3-1)*34;y=p.y+(Math.floor(i/3)-1.5)*48;
         path.rect(x-17,y-24,34,48);
       }
-      const vx=(x-p.cx)*1.4+Math.sin(i*19+p.x)*88;
-      const vy=60+Math.abs(Math.sin(i*7+p.y))*125;
+      const drift=wax ? p.crackOffset*.92 : p.direction*velocity*130;
+      const vx=(x-p.cx)*1.4+Math.sin(i*19+p.x)*88+drift;
+      const vy=60+Math.abs(Math.sin(i*7+p.y))*125+(wax?0:velocity*74);
       const floor=wax ? 590+Math.sin(i*13+p.x)*18 : 673+Math.sin(i*13+p.x+p.y)*24;
       const land=(vy+Math.sqrt(vy*vy+3600*Math.max(0,floor-y)))/1800;
       chips.push({path,x,y,vx,vy,land,spin:Math.sin(i*31+p.cy)*4,delay:i*.006});
@@ -408,10 +410,12 @@
     const rect=surface.getBoundingClientRect();
     return {x:(e.clientX-rect.left)*640/rect.width,y:(e.clientY-rect.top)*surface.height/rect.height};
   }
-  function touch(x,y,cuts) {
+  function touch(x,y,cuts,direction=0) {
     if (!image?.naturalWidth || !insideArt(kind,x,y)) return;
     const p=pieces.find(piece=>piece.at===null && ctx.isPointInPath(piece.shape,x,y));
     if (!p || p.lastPointer === stroke) return;
+    p.direction=direction;
+    p.crackOffset=p.hits?x-p.cx:0;
     p.lastPointer=stroke;p.cx=x;p.cy=y;p.hits++;
     const broken=kind==='soap'||p.hits>=2;
     if (broken) {
@@ -420,9 +424,9 @@
       p.landing=p.chips[kind==='soap'?7:0];
     }
     p.pressed=performance.now();
-    if(kind==='wax' && broken) hint('殻が取れたところを何度も押せるよ','Press the exposed centre again.');
+    if(kind==='wax' && broken) hint('中身を押したまま、指でこねてみよう','Press and rub the exposed centre.');
     if (adaptive && kind==='wax' && broken) release={x:x*720/640,at:p.at};
-    cuts.push({x:x*720/640,broken,velocity});
+    cuts.push({x:x*720/640,broken,velocity,offset:p.crackOffset});
   }
   function respond(cuts) {
     if (!cuts.length) return;
@@ -438,7 +442,7 @@
     const {x,broken}=cuts[0];
     const originalGain=LAB.combat.sfxGain;
     LAB.combat.sfxGain=Number(byId('volume').value)/100;
-    LAB.combat.sfx('giant_contact',{x,cuts:cuts.map(c=>c.x),material:kind,tray:true,detail,adaptive,velocity:cuts[0].velocity,layer:kind==='soap'?1:0,broken});
+    LAB.combat.sfx('giant_contact',{x,cuts:cuts.map(c=>c.x),material:kind,tray:true,detail,adaptive,offset:cuts[0].offset,velocity:cuts[0].velocity,layer:kind==='soap'?1:0,broken});
     LAB.combat.sfxGain=originalGain;
   }
   let stroke=0;
@@ -461,7 +465,21 @@
     else {touch(previous.x,previous.y,cuts);respond(cuts);}
   };
   surface.onpointermove=e=>{
-    if(e.pointerId!==pointer || (!toy && kind!=='soap')) return;
+    if(e.pointerId!==pointer) return;
+    if(core && core.end===undefined) {
+      const end=point(e),dx=end.x-core.x,dy=end.y-core.y;
+      const limit=kind==='wax'?33:47;
+      const scale=Math.min(.7,limit/Math.max(1,Math.hypot(dx,dy)));
+      const now=performance.now();
+      core.travel+=Math.hypot(dx*scale-core.dx,dy*scale-core.dy);
+      core.dx=dx*scale;core.dy=dy*scale;
+      if(core.travel>19 && now-core.lastRub>95) {
+        cue(kind==='wax'?'rub':'stretch',core.x+core.dx,Math.min(1,core.travel/54));
+        core.travel=0;core.lastRub=now;
+      }
+      draw();return;
+    }
+    if(!toy && kind!=='soap') return;
     const end=point(e), dx=end.x-previous.x,dy=end.y-previous.y;
     const cuts=[];
     if(gather && Math.hypot(end.x-gather.x,end.y-gather.y)>38) gather=null;
@@ -473,7 +491,7 @@
     if(toy) {toy.move(previous,end,velocity);previous=end;draw();return;}
     const steps=Math.ceil(Math.hypot(dx,dy)/20);
     const act=crushing?crush:touch;
-    for(let n=1;n<=steps;n++) act(previous.x+dx*n/steps,previous.y+dy*n/steps,cuts);
+    for(let n=1;n<=steps;n++) act(previous.x+dx*n/steps,previous.y+dy*n/steps,cuts,dx/Math.hypot(dx,dy));
     if(crushing) crumble(cuts); else respond(cuts);
     previous=end;
   };
