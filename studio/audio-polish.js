@@ -125,7 +125,7 @@
     if (!pcm || scaleGain() <= 0) return;
     let buffer = buffers.get(pcm);
     if (!buffer) {
-      buffer = c.createBuffer(1, pcm.length, L.audio.context.sampleRate);
+      buffer = c.createBuffer(1, pcm.length, name.startsWith('bari_') ? 24000 : L.audio.context.sampleRate);
       buffer.copyToChannel(pcm, 0);
       buffers.set(pcm, buffer);
     }
@@ -158,10 +158,31 @@
         if (at.tray) {
           // Several cells can be crossed in a single pointer event.
           const gap = t - lastTray;
-          if (gap < .025) return;
+          if (m === 'soap' && gap < .025) return;
           lastTray = t;
           take++;
           const weight = Math.min(1, .45 + gap * 4);
+          if (L.audio.materialTake?.('synth_bari_micro', 0)) {
+            if (m === 'soap') {
+              const cuts = at.cuts || [x], count = Math.min(3, cuts.length);
+              for (let i=0; i<count; i++) {
+                const pos = cuts[Math.round(i*(cuts.length-1)/Math.max(1,count-1))];
+                texture(c,'bari_micro',t+i*.018,pos,.48*weight/Math.sqrt(count),speed+i*.046);
+              }
+              texture(c,'soap_cut',t,x,.32*weight,speed);
+              texture(c,'soap_crumble',t+.056,x+40,.21*weight,speed);
+            } else if (!at.broken) {
+              texture(c,'bari_snap',t,x,.48,1.06);
+              texture(c,'bari_soft',t+.028,x,.22,.87);
+              tone(c,t,.076,270,142,.065,x);
+            } else {
+              texture(c,'bari_break',t,x,.49,speed);
+              texture(c,'wax_cut',t+.012,x,.34,speed);
+              texture(c,'bari_soft',t+.082,x,.23,.94);
+              tone(c,t,.13,300,108,.09,x);
+            }
+            return;
+          }
           if (m === 'soap') {
             texture(c, 'soap_cut', t, x, .56 * weight, speed);
             texture(c, 'soap_crumble', t + .032, x + 54, .32 * weight, speed * .94);

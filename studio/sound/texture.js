@@ -62,6 +62,9 @@
       const [body,rate,tail] = recipe;
       bank[name] = takes.map((x,i) => blend(x,engine.sr,[pcm[body],rate,pcm[tail]],i,grain));
     }
+    for (const [name, bytes] of Object.entries(globalThis.BariPCM || {})) {
+      bank['synth_bari_' + name] = [decode(bytes)];
+    }
     engine.bank = bank;
   };
 })();

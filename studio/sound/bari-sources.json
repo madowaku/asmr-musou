@@ -1,0 +1,46 @@
+[
+  {
+    "key": "micro",
+    "url": "https://freesound.org/people/LilMati/sounds/348112/",
+    "author": "LilMati",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sourceSha256": "1f6bc4cabdf1fcbb5964b60c52b8a791433f70191d565b2ab395a6e0e01cf519",
+    "path": "public/audio/bari-bari/micro.ogg",
+    "sha256": "89ac9701222c3e987e817c9b12745154e0fb228f292af25bd0dc0be606e5b657",
+    "processing": "atrim=0:0.22,asetpts=PTS-STARTPTS,highpass=f=250,lowpass=f=10000,afade=t=out:st=0.17:d=0.05,volume=0.7,volume=2.2dB"
+  },
+  {
+    "key": "snap",
+    "url": "https://freesound.org/people/HenKonen/sounds/757247/",
+    "author": "HenKonen",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sourceSha256": "8dfc6083b176d0bdc7fba5f7352328d5d4ce39e7815e6e0b8b200c90114271a2",
+    "path": "public/audio/bari-bari/snap.ogg",
+    "sha256": "55f09a6236abc8da487a21dc75722c2bf34654a9450d355e01ee502cecaf7968",
+    "processing": "atrim=0:0.225,asetpts=PTS-STARTPTS,highpass=f=180,lowpass=f=10500,afade=t=out:st=0.18:d=0.045,volume=0.8,volume=-4.0dB"
+  },
+  {
+    "key": "soft",
+    "url": "https://freesound.org/people/HonorHunter/sounds/271666/",
+    "author": "HonorHunter",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sourceSha256": "8feb83dfab5fd71c7002fb8c7777a7e4c80d1e6b2b96a99ffc52e32a173101db",
+    "path": "public/audio/bari-bari/soft.ogg",
+    "sha256": "c63485d69337c45547d0937ef49c1a3e7ca4af3981921158c4fbbd4173583c8b",
+    "processing": "atrim=0.08:0.68,asetpts=PTS-STARTPTS,highpass=f=90,lowpass=f=2800,afade=t=in:d=0.008,afade=t=out:st=0.51:d=0.09,volume=0.7,volume=7.7dB"
+  },
+  {
+    "key": "break",
+    "url": "https://freesound.org/people/LilMati/sounds/348112/",
+    "author": "LilMati",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sourceSha256": "1f6bc4cabdf1fcbb5964b60c52b8a791433f70191d565b2ab395a6e0e01cf519",
+    "path": "public/audio/bari-bari/break.ogg",
+    "sha256": "5b2fcd1f506d3511f75ab5a2187600275f76d254ad9247697c790afedb3d0c7a",
+    "processing": "atrim=0:0.29,asetpts=PTS-STARTPTS,highpass=f=120,lowpass=f=8500,aecho=0.6:0.8:65|130|195:0.6|0.42|0.25,afade=t=out:st=0.31:d=0.18,volume=0.65,volume=11.8dB"
+  }
+]

@@ -29,9 +29,17 @@
     for (let j=0;j<rows;j++) for (let i=0;i<cols;i++) {
       const corners = [grid[j][i], grid[j][i+1], grid[j+1][i+1], grid[j+1][i]];
       const shape = new Path2D();
-      corners.forEach(({x,y},k) => k ? shape.lineTo(x,y) : shape.moveTo(x,y));
+      shape.moveTo(corners[0].x,corners[0].y);
+      // Both neighbours derive the same chipped edge from their shared endpoints.
+      corners.forEach(({x,y},k)=>{
+        const v=corners[(k+1)%4], mx=(x+v.x)/2, my=(y+v.y)/2;
+        const rough=kind==='wax'?14:5;
+        if(mx>40 && mx<600 && my>40 && my<600)
+          shape.lineTo(mx+rough*Math.sin(my*1.7),my+rough*Math.cos(mx*2.3));
+        shape.lineTo(v.x,v.y);
+      });
       shape.closePath();
-      pieces.push({shape, x:(corners[0].x+corners[2].x)/2, y:(corners[0].y+corners[2].y)/2, hits:0, at:null});
+      pieces.push({shape,corners, x:(corners[0].x+corners[2].x)/2, y:(corners[0].y+corners[2].y)/2, hits:0, at:null});
     }
     tray.querySelectorAll('[data-real]').forEach(btn => btn.setAttribute('aria-pressed',String(btn.dataset.real===kind)));
     byId('real-hint').textContent = art[kind].hint;
@@ -45,30 +53,92 @@
     image = cache.get(kind);
     draw();
   }
+  // Retain the source pixels on each flake. Wax splits radially, soap into small blocks.
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  function split(p) {
+    const chips = [], wax = kind==='wax';
+    const count = wax ? 5 : 12;
+    for (let i=0;i<count;i++) {
+      const path = new Path2D();
+      let x,y;
+      if (wax) {
+        const a=i*Math.PI*2/count+.21,b=(i+1)*Math.PI*2/count+.21;
+        path.moveTo(p.cx,p.cy);
+        path.lineTo(p.cx+400*Math.cos(a),p.cy+400*Math.sin(a));
+        path.lineTo(p.cx+400*Math.cos(b),p.cy+400*Math.sin(b));path.closePath();
+        x=p.cx+38*Math.cos((a+b)/2);y=p.cy+38*Math.sin((a+b)/2);
+      } else {
+        x=p.x+(i%3-1)*34;y=p.y+(Math.floor(i/3)-1.5)*48;
+        path.rect(x-17,y-24,34,48);
+      }
+      const vx=(x-p.cx)*1.4+Math.sin(i*19+p.x)*88;
+      const vy=60+Math.abs(Math.sin(i*7+p.y))*125;
+      const floor=590+Math.sin(i*13+p.x)*18;
+      const land=(vy+Math.sqrt(vy*vy+3600*Math.max(0,floor-y)))/1800;
+      chips.push({path,x,y,vx,vy,land,spin:Math.sin(i*31+p.cy)*4,delay:i*.006});
+    }
+    return chips;
+  }
   function draw() {
     cancelAnimationFrame(frame);
     if (!tray.open) return;
     ctx.clearRect(0,0,640,640);
     if (!image?.naturalWidth) return;
     const [x,y,right,bottom] = art[kind].bounds;
-    let moving = false;
-    for (const p of pieces) {
-      const t = p.at === null ? 0 : (performance.now()-p.at)/1000;
-      if (t >= 0.52) continue;
-      ctx.save();
-      if (p.at !== null) {
-        moving = true;
-        ctx.translate(p.x + p.vx*t,p.y - 105*t + 620*t*t);
-        ctx.rotate(t*p.spin); ctx.translate(-p.x,-p.y);
-        ctx.globalAlpha = Math.min(1,(0.52-t)*4);
-      }
-      ctx.clip(p.shape);
-      ctx.drawImage(image,x,y,right-x,bottom-y,40,40,560,560);
-      if (p.hits && p.at === null) {
-        ctx.strokeStyle = '#603e2e';ctx.lineWidth=3;
-        ctx.beginPath();ctx.moveTo(p.cx-20,p.cy-16);ctx.lineTo(p.cx,p.cy);ctx.lineTo(p.cx+9,p.cy-3);ctx.lineTo(p.cx+21,p.cy+14);ctx.stroke();
+    const now=performance.now(), wax=kind==='wax';
+    let moving=false;
+    const paint=()=>ctx.drawImage(image,x,y,right-x,bottom-y,40,40,560,560);
+    // Tint only opaque pixels, preserving the original silhouette at the edges.
+    paint();
+    ctx.globalCompositeOperation='source-atop';
+    const shade=ctx.createLinearGradient(0,40,140,600);
+    shade.addColorStop(0,wax?'#fff3c6eb':'#fffaf2c9');
+    shade.addColorStop(1,wax?'#e09e65ed':'#e2ccbdd9');
+    ctx.fillStyle=shade;ctx.fillRect(0,0,640,640);
+    ctx.globalCompositeOperation='source-over';
+    const exposed=new Path2D();
+    for(const p of pieces) if(p.at!==null) exposed.addPath(p.shape);
+    ctx.save();ctx.clip(exposed);
+    ctx.globalCompositeOperation='source-atop';
+    ctx.translate(1,8);ctx.fillStyle='#71443347';
+    const rim=new Path2D();
+    for(const p of pieces) if(p.at===null) rim.addPath(p.shape);
+    ctx.fill(rim);ctx.restore();
+    for(const p of pieces) {
+      if(p.at!==null) continue;
+      ctx.save();ctx.clip(p.shape);paint();
+      if(p.hits) {
+        const age=(now-p.pressed)/230;
+        if(age<1 && !reduced.matches) {
+          moving=true;
+          const g=ctx.createRadialGradient(p.cx,p.cy,0,p.cx,p.cy,58);
+          g.addColorStop(0,'rgba(85,38,20,'+(.32*Math.sin(Math.PI*age))+')');
+          g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(0,0,640,640);
+        }
+        ctx.beginPath();
+        for(const [i,v] of p.corners.entries()) {
+          ctx.moveTo(p.cx,p.cy);
+          ctx.lineTo((p.cx+v.x)/2+Math.sin(i*4)*9,(p.cy+v.y)/2+6);
+          ctx.lineTo(v.x,v.y);
+        }
+        ctx.strokeStyle='#ffefcd';ctx.lineWidth=4;ctx.stroke();
+        ctx.strokeStyle='#603e2e';ctx.lineWidth=2;ctx.stroke();
       }
       ctx.restore();
+    }
+    for(const p of pieces) if(p.at!==null) {
+      for(const q of p.chips) {
+        const age=reduced.matches?2:Math.max(0,(now-p.at)/1000-q.delay);
+        const t=Math.min(q.land,age),settle=Math.min(1,Math.max(0,(age-q.land)/.16));
+        if(settle<1) moving=true;
+        const size=1-Math.min(1,t/.24)*(wax ? .44 : .33);
+        ctx.save();
+        ctx.translate(Math.max(28,Math.min(612,q.x+q.vx*t)),q.y-q.vy*t+900*t*t-8*Math.sin(settle*Math.PI));
+        ctx.rotate(q.spin*(t+settle*.06));
+        ctx.scale(size,size*(wax?1-.63*Math.min(1,t/.35):.88));
+        ctx.translate(-q.x,-q.y);ctx.clip(p.shape);ctx.clip(q.path);paint();
+        ctx.strokeStyle='#fff7d99c';ctx.lineWidth=3;ctx.stroke(q.path);ctx.restore();
+      }
     }
     if (moving) frame=requestAnimationFrame(draw);
   }
@@ -76,32 +146,48 @@
     const rect=surface.getBoundingClientRect();
     return {x:(e.clientX-rect.left)*640/rect.width,y:(e.clientY-rect.top)*640/rect.height};
   }
-  function touch(x,y) {
+  function touch(x,y,cuts) {
     if (!image?.naturalWidth || !insideArt(kind,x,y)) return;
     const p=pieces.find(piece=>piece.at===null && ctx.isPointInPath(piece.shape,x,y));
     if (!p || p.lastPointer === stroke) return;
     p.lastPointer=stroke;p.cx=x;p.cy=y;p.hits++;
     const broken=kind==='soap'||p.hits>=2;
     if (broken) {
-      p.at=performance.now();p.vx=(p.x-320)*0.8;p.spin=p.vx/130;
+      p.at=performance.now();p.chips=split(p);
     }
+    p.pressed=performance.now();
+    cuts.push({x:x*720/640,broken});
+  }
+  function respond(cuts) {
+    if (!cuts.length) return;
+    if (LAB.audio.context?.state!=='running') {
+      const current=pieces;
+      LAB.audio.unlock().then(ready=>{
+        if(ready && current===pieces && tray.open && LAB.audio.context?.state==='running') sound(cuts);
+      });
+    } else sound(cuts);
+    draw();
+  }
+  function sound(cuts) {
+    const {x,broken}=cuts[0];
     const originalGain=LAB.combat.sfxGain;
     LAB.combat.sfxGain=Number(byId('volume').value)/100;
-    LAB.combat.sfx('giant_contact',{x:x*720/640,material:kind,tray:true,layer:kind==='soap'?1:0,broken});
+    LAB.combat.sfx('giant_contact',{x,cuts:cuts.map(c=>c.x),material:kind,tray:true,layer:kind==='soap'?1:0,broken});
     LAB.combat.sfxGain=originalGain;
-    draw();
   }
   let stroke=0;
   surface.onpointerdown=e=>{
     if (pointer!==null || e.button!==0) return;
     LAB.audio.unlock();pointer=e.pointerId;stroke++;surface.setPointerCapture(pointer);
-    previous=point(e);touch(previous.x,previous.y);
+    previous=point(e);const cuts=[];touch(previous.x,previous.y,cuts);respond(cuts);
   };
   surface.onpointermove=e=>{
     if(e.pointerId!==pointer || kind!=='soap') return;
     const end=point(e), dx=end.x-previous.x,dy=end.y-previous.y;
+    const cuts=[];
     const steps=Math.ceil(Math.hypot(dx,dy)/20);
-    for(let n=1;n<=steps;n++) touch(previous.x+dx*n/steps,previous.y+dy*n/steps);
+    for(let n=1;n<=steps;n++) touch(previous.x+dx*n/steps,previous.y+dy*n/steps,cuts);
+    respond(cuts);
     previous=end;
   };
   surface.onlostpointercapture=e=>{if(pointer===e.pointerId)pointer=null;};

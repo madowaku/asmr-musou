@@ -9,3 +9,9 @@ docs/v2/listen-texture.html を開き、音量を小さめに固定。石鹸の�
 - Pixabay の指定短縮URLは取得できず、https://pixabay.com/sound-effects/search/squish/ から Slime Squish 7 と Wet Squelch を候補確認。https://pixabay.com/service/license-summary/ の独自条件があるため今回は未使用。追加費用なし。
 - 過去の比較用URLは現行 studio.html 冒頭でlang以外が消える。研究用にAとrealだけ許可。旧B/Cの復活や響きの世界の変更は行わない。
 - Python + NumPy + FFmpeg で python docs/v2/build-texture.py を実行すると共有原音・旧研究資料からPCMを再生成。短い抜粋を帯域制限し、16 kHzモノラルで保存。studio/sound/texture.js で立ち上がりと残響を重ね、元のエネルギーに合わせてピークを抑える。node docs/v2/texture-check.cjs で比較WAVを生成。44.1/48 kHzとも比較シーンの発音落ち0。48 kHzの合成 / 実録混合は -29.1 / -29.6 LUFS、true peak -9.1 / -8.8 dBTP。全プレイ場面の保証はしない。
+
+## BARIBARI 指操作版・2026-12-06
+
+対象は図鑑のリアル素材のみ。比較WAVは通常9素材のまま。camera-game-lab の .worktrees/biri-biri (beb8a5d) で docs/BARI_FEEL_20261022.md、src/bariBari/{soundFeel,materialMotion,audio}.js と docs/bari-bari-audio.json を参照。python docs/v2/build-bari.py が共有原音3点と加工済み4点のSHA-256を照合。出典は studio/sound/bari-sources.json。24 kHz、短縮、端のフェードとゲイン調整。石鹸は一度に最大3音を18ms間隔、ロウは亀裂と破断に別の音を使用。カメラなし。石鹸をなぞる操作とロウの2回押しは維持。
+
+動画 SGs14ptTRso の色の異なる削り面、EnnGZ3n4gUQ の手元の小片を参考にした。nY7QrZEQKqE は押す場面、dxmmObl2JLk は冒頭タイトルまで。映像や音源の取り込み、音声の聴取評価はしていない。薄いロウ片の傾きと着地はBARIBARIの既存研究を参照した。
