@@ -4,12 +4,18 @@
   const tray = byId('real-tray'), surface = byId('real-surface'), ctx = surface.getContext('2d');
   const en = window.StudioLanguage.en;
   const label = (ja, english) => en ? english : ja;
+  let toy=null;
   const art = {
+    ice: {hint:label('指でなぞって薄氷にひびを入れる','Trace a path to crack the ice.')},
+    sand: {hint:label('砂をなぞって切る。長押しで固め直す','Slice the sand. Hold to pack it again.')},
+    wrap: {hint:label('なぞって潰す。しぼんだ粒を長押しで復活','Swipe to pop. Hold a flat bubble to refill.')},
     kohaku: {hint:label('琥珀糖をタップして殻を割る','Tap the candy to crack its shell.')},
     soap: { bounds: [109,120,1146,1148], hint: label('石鹸を指でなぞって削る','Trace across the soap to shave it.') },
     wax: { bounds: [78,67,1194,1213], hint: label('ロウを同じ場所で2回押すと割れます','Press a spot twice to snap the wax.') }
   };
   if (en) {
+    for(const [id,name] of Object.entries({ice:'Ice',sand:'Sand',wrap:'Bubbles'}))
+      tray.querySelector('[data-real='+id+']').textContent=name;
     byId('real-open').textContent = 'Touch realistic materials';
     tray.querySelector('[data-real=kohaku]').textContent='Candy';
     byId('real-title').textContent = 'Realistic materials';
@@ -184,6 +190,14 @@
     pointer = null; release=null;
     pieces = [];
     lastLanding=-Infinity;
+    toy=['ice','sand','wrap'].includes(kind)?window.makeTrayToy(kind,ctx,cue,hint,reduced):null;
+    tray.querySelectorAll('[data-real]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.real===kind)));
+    byId('real-hint').textContent=art[kind].hint;
+    if(toy) {
+      image=null;
+      surface.setAttribute('aria-label',art[kind].hint);
+      draw();return;
+    }
     const cols = kind === 'soap' ? 8 : 5, rows = kind === 'soap' ? 4 : 5;
     const grid = Array.from({length:rows+1}, (_,j) => Array.from({length:cols+1}, (_,i) => ({
       x: 40 + (i + (i && i < cols ? Math.sin(i*5+j*7)*0.19 : 0))*560/cols,
@@ -204,8 +218,6 @@
       shape.closePath();
       pieces.push({shape,corners, x:(corners[0].x+corners[2].x)/2, y:(corners[0].y+corners[2].y)/2, hits:0, at:null});
     }
-    tray.querySelectorAll('[data-real]').forEach(btn => btn.setAttribute('aria-pressed',String(btn.dataset.real===kind)));
-    byId('real-hint').textContent = art[kind].hint;
     if(kind==='kohaku') {
       surface.setAttribute('aria-label',art.kohaku.hint);
       image=null;draw();return;
@@ -287,6 +299,10 @@
     cancelAnimationFrame(frame);
     if (!tray.open) return;
     ctx.clearRect(0,0,640,surface.height);
+    if(toy) {
+      if(toy.draw(performance.now())) frame=requestAnimationFrame(draw);
+      return;
+    }
     if(kind==='kohaku') {drawCandy(performance.now());return;}
     if (!image?.naturalWidth) return;
     const [x,y,right,bottom] = art[kind].bounds;
@@ -430,6 +446,7 @@
     LAB.audio.unlock();pointer=e.pointerId;stroke++;surface.setPointerCapture(pointer);
     lastMove=e.timeStamp;velocity=0;release=null;
     previous=point(e);
+    if(toy) {toy.down(previous);draw();return;}
     if(kind==='kohaku') {candyTouch(previous.x,previous.y);return;}
     if(kind==='wax' && insideArt(kind,previous.x,previous.y)) {
       const cell=pieces.find(p=>p.at!==null && ctx.isPointInPath(p.shape,previous.x,previous.y));
@@ -443,7 +460,7 @@
     else {touch(previous.x,previous.y,cuts);respond(cuts);}
   };
   surface.onpointermove=e=>{
-    if(e.pointerId!==pointer || kind!=='soap') return;
+    if(e.pointerId!==pointer || (!toy && kind!=='soap')) return;
     const end=point(e), dx=end.x-previous.x,dy=end.y-previous.y;
     const cuts=[];
     if(gather && Math.hypot(end.x-gather.x,end.y-gather.y)>38) gather=null;
@@ -452,6 +469,7 @@
     const target=Math.min(1,Math.hypot(dx,dy)/dt/1.65);
     velocity+= (target-velocity)*(1-Math.exp(-dt/25));
     lastMove=e.timeStamp;
+    if(toy) {toy.move(previous,end,velocity);previous=end;draw();return;}
     const steps=Math.ceil(Math.hypot(dx,dy)/20);
     const act=crushing?crush:touch;
     for(let n=1;n<=steps;n++) act(previous.x+dx*n/steps,previous.y+dy*n/steps,cuts);
@@ -461,6 +479,7 @@
   surface.onpointerup=e=>{
     if(e.pointerId!==pointer) return;
     gather=null;
+    if(toy) {toy.up();pointer=null;draw();return;}
     if(core && core.end===undefined) {
       const now=performance.now();
       core.depth=Math.max(.55,pressure(now));core.end=now;
@@ -474,12 +493,12 @@
     release=null;pointer=null;
   };
   surface.onlostpointercapture=surface.onpointercancel=e=>{
-    if(pointer===e.pointerId){pointer=null;release=core=gather=null;draw();}
+    if(pointer===e.pointerId){toy?.up(true);pointer=null;release=core=gather=null;draw();}
   };
   byId('real-open').onclick=()=>{tray.showModal();reset(kind);};
   byId('real-reset').onclick=()=>reset(kind);
   byId('real-close').onclick=()=>tray.close();
-  tray.onclose=()=>{cancelAnimationFrame(frame);pointer=null;core=gather=release=null;};
+  tray.onclose=()=>{toy?.up(true);cancelAnimationFrame(frame);pointer=null;core=gather=release=null;};
   tray.querySelectorAll('[data-real]').forEach(btn=>btn.onclick=()=>reset(btn.dataset.real));
   // Downsampled alpha from each cropped WebP keeps transparent margins silent, including offline.
   const masks = {"soap": ["7ffffffe", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "7ffffffe"], "wax": ["00018000", "00038000", "0007c000", "001ffc00", "007fff00", "01ffff80", "03ffffc0", "07fffff0", "0ffffff8", "1ffffff8", "3ffffffc", "3ffffffc", "7ffffffe", "7fffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "fffffffe", "7ffffffe", "7ffffffc", "3ffffffc", "1ffffff8", "0ffffff0", "07ffffe0", "03ffffc0", "00ffff00", "001ff800"]};

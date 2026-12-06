@@ -157,6 +157,26 @@
         take++;
         const play=(name,delay,gain,rate)=>texture(c,name,t+delay,x,gain,rate,take,at.volume);
         switch(at.action) {
+          case 'fissure':
+            play('kohaku_crust',0,.39,1.18+.2*h);play('bari_shell',.024,.33,1.24);
+            play('chalk_snap',.062,.17,1.08);break;
+          case 'thaw':
+            play('kohaku_cut',0,.53,.78);play('bari_shell',.022,.36,.8);
+            play('bari_air',.084,.29,.9);play('sponge_drip',.13,.34,.91);break;
+          case 'water':
+            play('sponge_drip',0,.46,.74+.28*h);play('bari_air',.025,.26,1.08);break;
+          case 'slice':
+            play('sand_cut',0,.34,.76+.46*h);play('bari_snow',.008,.24,.84+.26*h);
+            play('sand_settle',.058,.34,.93);break;
+          case 'compact':
+            play('bari_soft',0,.32,.76);play('sand_settle',.038,.56,.72);
+            play('soap_clack',.086,.24,.68);break;
+          case 'pop':
+            play('bubble_cut',0,.59,.87+.22*h+(take%5)*.036);
+            play('bubble_pop',.009,.32,1.16);break;
+          case 'refill':
+            play('sponge_press',0,.48,.88);play('bari_air',.07,.32,1.05);
+            play('bubble_pop',.18,.29,1.24);break;
           case 'crystal':
             play('kohaku_crust',0,.52,1.04);play('kohaku_cut',.014,.54,.94);
             play('bari_shell',.053,.29,1.22);break;

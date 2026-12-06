@@ -419,3 +419,13 @@ input { accent-color: var(--key); }
 .real-tools button { min-width:76px; min-height:40px; border-radius:10px; }
 .real-tools [aria-pressed=true] { background:#653547; color:white; }
 #real-surface { display:block; width:min(100%,54dvh); height:auto; margin:8px auto; background:radial-gradient(ellipse at 35% 27%,#ffead0,#ceb092); border-radius:14px; touch-action:none; }
+
+#real-tray .toy-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px }
+#real-tray .toy-grid button { min-width:0;padding:4px 2px;font-size:14px }
+@media (max-height:700px) {
+  #real-tray {padding:9px}
+  #real-tray h2,#real-tray p {margin:3px 0 6px}
+  #real-tray .real-tools button {min-height:34px}
+  #real-surface {width:min(100%,43dvh)}
+  #real-surface[height="740"] {width:min(100%,37dvh)}
+}
