@@ -28,6 +28,94 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
     return t;
   }
   function up(){hold=null;}
+  if(kind==='balloon') {
+    const colors=[349,39,173,257,201,322,14,144];
+    let clock=0, previousTime, serial=0;
+    const balloons=[], bursts=[];
+    function launch(lane,y) {
+      const id=serial++, r=46+random()*20;
+      balloons.push({lane,x:80+160*lane,y,r,h:colors[id%colors.length],
+        phase:random()*6.28,speed:105+(66-r)*2.5+random()*24});
+    }
+    for(let i=0;i<4;i++) {
+      launch(i,125+(i%2)*104);
+      launch(i,425+(i%2)*56);
+    }
+    function hit(x,y) {
+      for(let i=balloons.length-1;i>=0;i--) {
+        const b=balloons[i];
+        if(((x-b.x)/(b.r+4))**2+((y-b.y)/(b.r*1.17+4))**2>1) continue;
+        balloons.splice(i,1);
+        bursts.push({...b,at:clock});
+        cue('balloon',b.x,(66-b.r)/20);
+        break;
+      }
+    }
+    function paint(b) {
+      const {x,y,r,h}=b;
+      c.save();c.translate(x,y);c.scale(r/60,r/60);
+      const flutter=Math.sin(clock*3+b.phase)*17;
+      c.beginPath();c.moveTo(0,73);c.bezierCurveTo(-23,106,36+flutter,124,flutter,175);
+      c.lineWidth=2;c.strokeStyle='#5268858c';c.stroke();
+      c.fillStyle='hsl('+h+' 72% 48%)';
+      c.beginPath();c.moveTo(0,66);c.lineTo(8,81);c.lineTo(-8,81);c.fill();
+      c.scale(1,1.16);
+      const g=c.createRadialGradient(-19,-27,1,0,0,62);
+      g.addColorStop(0,'hsl('+h+' 100% 88%)');
+      g.addColorStop(.48,'hsl('+h+' 92% 66%)');
+      g.addColorStop(.86,'hsl('+h+' 82% 49%)');
+      g.addColorStop(1,'hsl('+h+' 97% 75%)');
+      c.beginPath();c.moveTo(0,61);
+      c.bezierCurveTo(-19,57,-60,27,-60,-6);
+      c.bezierCurveTo(-60,-80,60,-80,60,-6);
+      c.bezierCurveTo(60,27,19,57,0,61);
+      c.fillStyle=g;c.fill();
+      c.beginPath();c.ellipse(-23,-31,16,7,-.75,0,Math.PI*2);
+      c.fillStyle='#ffffffcf';c.fill();disk(-39,-13,3,'#fff');
+      c.restore();
+    }
+    return {
+      down(p){hit(p.x,p.y);},
+      move(a,b){sweep(a,b,hit);},up,
+      draw(now) {
+        const dt=Math.min(.05,(now-(previousTime??now))/1000);
+        previousTime=now;clock+=dt;
+        wash('#90ccec','#fff0da');
+        for(const [x,y,s] of [[44,110,1],[518,218,.8],[140,503,.7],[620,565,1.2]]) {
+          c.save();c.translate(x,y);c.scale(s,s);c.globalAlpha=.52;
+          c.beginPath();c.moveTo(-90,23);c.bezierCurveTo(-108,-15,-66,-39,-40,-21);
+          c.bezierCurveTo(-23,-86,56,-66,61,-16);c.bezierCurveTo(95,-25,119,10,95,23);
+          c.fillStyle='white';c.fill();c.restore();
+        }
+        for(let i=balloons.length-1;i>=0;i--) {
+          const b=balloons[i];
+          // Keep a fast, small balloon from hiding a slower balloon above it.
+          const ahead=balloons.find(q=>q.lane===b.lane && q.y<b.y && b.y-q.y<178);
+          b.y-=dt*(ahead?Math.min(b.speed,ahead.speed):b.speed)*(reduced.matches ? .32 : 1);
+          b.x=80+b.lane*160+Math.sin(clock*1.7+b.phase)*(reduced.matches?0:18);
+          if(b.y < -185) balloons.splice(i,1);
+        }
+        for(let lane=0;lane<4;lane++) {
+          if(!balloons.some(b=>b.lane===lane && b.y>472)) launch(lane,702+random()*36);
+        }
+        for(const b of balloons) paint(b);
+        for(let i=bursts.length-1;i>=0;i--) {
+          const b=bursts[i],t=(clock-b.at)/.42;
+          if(t>=1) {bursts.splice(i,1);continue;}
+          c.save();c.globalAlpha=1-t;
+          ring(b.x,b.y,b.r*(reduced.matches?1:.68+t*.97),'#ffffffcc',5*(1-t));
+          if(!reduced.matches) for(let j=0;j<12;j++) {
+            const a=j*Math.PI/6+b.phase,r=b.r*(.38+t*(1.3+j%3*.34));
+            c.save();c.translate(b.x+Math.cos(a)*r,b.y+Math.sin(a)*r+78*t*t);
+            c.rotate(a+t*5);c.fillStyle=j%3?'hsl('+b.h+' 89% 60%)':'white';
+            c.fillRect(-7,-3,14,6);c.restore();
+          }
+          c.restore();
+        }
+        return true;
+      }
+    };
+  }
   if(kind==='wrap') {
     const bubbles=Array.from({length:49},(_,i)=>({x:62+i%7*86,y:62+Math.floor(i/7)*86,at:null}));
     const find=(x,y)=>bubbles.find(b=>Math.hypot(x-b.x,y-b.y)<41);

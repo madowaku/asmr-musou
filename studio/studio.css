@@ -420,7 +420,8 @@ input { accent-color: var(--key); }
 .real-tools [aria-pressed=true] { background:#653547; color:white; }
 #real-surface { display:block; width:min(100%,54dvh); height:auto; margin:8px auto; background:radial-gradient(ellipse at 35% 27%,#ffead0,#ceb092); border-radius:14px; touch-action:none; }
 
-#real-tray .toy-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px }
+#real-tray .toy-grid { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px }
+#real-tray [data-real=balloon] { grid-column:span 2 }
 #real-tray .toy-grid button { min-width:0;padding:4px 2px;font-size:14px }
 @media (max-height:700px) {
   #real-tray {padding:9px}

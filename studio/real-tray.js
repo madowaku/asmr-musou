@@ -6,6 +6,7 @@
   const label = (ja, english) => en ? english : ja;
   let toy=null;
   const art = {
+    balloon: {hint:label('昇る風船をタップ！ なぞると連続で割れるよ','Tap rising balloons or swipe to pop a row.')},
     ice: {hint:label('指でなぞって薄氷にひびを入れる','Trace a path to crack the ice.')},
     sand: {hint:label('砂をなぞって切る。長押しで固め直す','Slice the sand. Hold to pack it again.')},
     wrap: {hint:label('なぞって潰す。しぼんだ粒を長押しで復活','Swipe to pop. Hold a flat bubble to refill.')},
@@ -14,7 +15,7 @@
     wax: { bounds: [78,67,1194,1213], hint: label('ロウを同じ場所で2回押すと割れます','Press a spot twice to snap the wax.') }
   };
   if (en) {
-    for(const [id,name] of Object.entries({ice:'Ice',sand:'Sand',wrap:'Bubbles'}))
+    for(const [id,name] of Object.entries({ice:'Ice',sand:'Sand',wrap:'Bubbles',balloon:'Balloons'}))
       tray.querySelector('[data-real='+id+']').textContent=name;
     byId('real-open').textContent = 'Touch realistic materials';
     tray.querySelector('[data-real=kohaku]').textContent='Candy';
@@ -190,7 +191,7 @@
     pointer = null; release=null;
     pieces = [];
     lastLanding=-Infinity;
-    toy=['ice','sand','wrap'].includes(kind)?window.makeTrayToy(kind,ctx,cue,hint,reduced):null;
+    toy=['ice','sand','wrap','balloon'].includes(kind)?window.makeTrayToy(kind,ctx,cue,hint,reduced):null;
     tray.querySelectorAll('[data-real]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.real===kind)));
     byId('real-hint').textContent=art[kind].hint;
     if(toy) {

@@ -15,6 +15,7 @@
     if (!c || c.state !== 'running' || C.muted) return null;
     if (c !== bound) {
       bound = c;
+      balloonNext=0;
       lastTray = -Infinity;
       bus = c.createGain();
       bus.gain.value = 0.56;
@@ -119,6 +120,7 @@
   const PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
   const origSfx = C.sfx;
   const buffers = new WeakMap();
+  let balloonNext=0;
   let lastTray = -Infinity, take = 0;
   function texture(c, name, time, x, gain, speed, index=take, volume=scaleGain()) {
     const pcm = L.audio.materialTake?.('synth_' + name, index);
@@ -157,6 +159,17 @@
         take++;
         const play=(name,delay,gain,rate)=>texture(c,name,t+delay,x,gain,rate,take,at.volume);
         switch(at.action) {
+          case 'balloon': {
+            // Keep individual attacks audible when one swipe crosses several balloons.
+            const start=Math.min(t+.084,Math.max(t,balloonNext));
+            balloonNext=start+.021;
+            const rate=.66+.56*h;
+            texture(c,'bubble_cut',start,x,.54,rate,take,at.volume);
+            texture(c,'bari_break',start+.004,x,.24,rate*1.17,take,at.volume);
+            texture(c,'bubble_pop',start+.019,x,.29,rate*.87,take,at.volume);
+            texture(c,'bari_air',start+.038,x,.13,rate*1.15,take,at.volume);
+            break;
+          }
           case 'fissure':
             play('kohaku_crust',0,.39,1.18+.2*h);play('bari_shell',.024,.33,1.24);
             play('chalk_snap',.062,.17,1.08);break;
