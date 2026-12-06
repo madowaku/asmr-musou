@@ -17,10 +17,24 @@
   }
   let kind = 'soap', pieces = [], image, frame = 0, pointer = null, previous;
   const cache = new Map();
+  const mixButtons=tray.querySelectorAll('[data-mix]');
+  const available=!!window.FracturePCM && new URLSearchParams(location.search).get('sound')!=='A';
+  let detail=available, lastLanding=-Infinity;
+  function selectMix(next) {
+    detail=next;
+    mixButtons.forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mix==='detail')===detail)));
+  }
+  if (!available) byId('tray-audio').style.display='none';
+  mixButtons.forEach(b=>{
+    if (en) b.textContent=b.dataset.mix==='detail'?'Snow & shell':'Previous';
+    b.onclick=()=>selectMix(b.dataset.mix==='detail');
+  });
+  selectMix(detail);
   function reset(next) {
     kind = next;
     pointer = null;
     pieces = [];
+    lastLanding=-Infinity;
     const cols = kind === 'soap' ? 8 : 5, rows = kind === 'soap' ? 4 : 5;
     const grid = Array.from({length:rows+1}, (_,j) => Array.from({length:cols+1}, (_,i) => ({
       x: 40 + (i + (i && i < cols ? Math.sin(i*5+j*7)*0.19 : 0))*560/cols,
@@ -131,6 +145,16 @@
         const age=reduced.matches?2:Math.max(0,(now-p.at)/1000-q.delay);
         const t=Math.min(q.land,age),settle=Math.min(1,Math.max(0,(age-q.land)/.16));
         if(settle<1) moving=true;
+        // Only one audible landing per broken cell. Skip stale frames and hidden tabs.
+        if (q===p.landing && age>=q.land) {
+          p.landing=null;
+          if (detail && p.detail && !document.hidden && !reduced.matches &&
+              age-q.land<.08 && now-lastLanding>65) {
+            lastLanding=now;
+            const x=Math.max(28,Math.min(612,q.x+q.vx*q.land))*720/640;
+            LAB.combat.sfx('tray_land',{x,material:kind,volume:Number(byId('volume').value)/100});
+          }
+        }
         const size=1-Math.min(1,t/.24)*(wax ? .44 : .33);
         ctx.save();
         ctx.translate(Math.max(28,Math.min(612,q.x+q.vx*t)),q.y-q.vy*t+900*t*t-8*Math.sin(settle*Math.PI));
@@ -154,6 +178,8 @@
     const broken=kind==='soap'||p.hits>=2;
     if (broken) {
       p.at=performance.now();p.chips=split(p);
+      p.detail=detail;
+      p.landing=p.chips[kind==='soap'?7:0];
     }
     p.pressed=performance.now();
     cuts.push({x:x*720/640,broken});
@@ -172,7 +198,7 @@
     const {x,broken}=cuts[0];
     const originalGain=LAB.combat.sfxGain;
     LAB.combat.sfxGain=Number(byId('volume').value)/100;
-    LAB.combat.sfx('giant_contact',{x,cuts:cuts.map(c=>c.x),material:kind,tray:true,layer:kind==='soap'?1:0,broken});
+    LAB.combat.sfx('giant_contact',{x,cuts:cuts.map(c=>c.x),material:kind,tray:true,detail,layer:kind==='soap'?1:0,broken});
     LAB.combat.sfxGain=originalGain;
   }
   let stroke=0;

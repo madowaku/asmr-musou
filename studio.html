@@ -27,6 +27,7 @@
   <script defer src="studio/sound/palette.js"></script>
   <script defer src="studio/sound/texture-pcm.js"></script>
   <script defer src="studio/sound/bari-pcm.js"></script>
+  <script defer src="studio/sound/fracture-pcm.js"></script>
   <script defer src="studio/sound/texture.js"></script>
   <script defer src="studio/sound/controller.js"></script>
   <script defer src="feel/heroes.js"></script><script defer src="feel/sfx.js"></script>
@@ -113,6 +114,9 @@
   <dialog id="real-tray" aria-labelledby="real-title">
     <h2 id="real-title">リアル素材</h2>
     <div class="real-tools"><button data-real="soap" aria-pressed="true">石鹸</button><button data-real="wax" aria-pressed="false">ロウ</button></div>
+    <div class="real-tools" id="tray-audio" style="margin-top:8px">
+      <button data-mix="original">前の音</button><button data-mix="detail">雪と卵の殻</button>
+    </div>
     <canvas id="real-surface" width="640" height="640" aria-label="素材を指で割る"></canvas>
     <p id="real-hint" aria-live="polite"></p>
     <div class="real-tools"><button id="real-reset">置き直す</button><button id="real-close">閉じる</button></div>

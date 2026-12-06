@@ -1,0 +1,63 @@
+{
+  "upstream": "https://github.com/LuminaBench/lumina-sfx/tree/81939e56b880532b2cb094954a50c5aa7a2ea302",
+  "sources": [
+    {
+      "file": "recipes/_recordings/eggshell-pinch.ts",
+      "title": "Egg shell crunching",
+      "author": "greenlinker",
+      "url": "https://freesound.org/people/greenlinker/sounds/757512/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 32000,
+      "takes": [
+        {
+          "frames": 15133,
+          "sha256": "d894d97e7f7a09d253c00b86935eafc435418e2a3ea758d240b55cefa8f23095",
+          "offset24k": 9540,
+          "frames24k": 1809
+        },
+        {
+          "frames": 18854,
+          "sha256": "6bd8f9044dea272926348f338915e46925b8ad10d3bdf2ac9a3a0a0580bd2adf",
+          "offset24k": 0,
+          "frames24k": 4128
+        }
+      ]
+    },
+    {
+      "file": "recipes/_recordings/packed-snow-footstep.ts",
+      "title": "footsteps snow crunchy close.wav",
+      "author": "lwdickens",
+      "url": "https://freesound.org/people/lwdickens/sounds/261222/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 24000,
+      "takes": [
+        {
+          "frames": 8737,
+          "sha256": "2810ef1e6d0b53b549043a7c5696571e36ca36d48a0d75cf74e523e55ae2da85",
+          "offset24k": 60,
+          "frames24k": 3504
+        },
+        {
+          "frames": 9913,
+          "sha256": "75e04869be85f93c4bd4d43439ceb2375ece37855a58d5db72ffe595ee518d6c",
+          "offset24k": 60,
+          "frames24k": 3504
+        },
+        {
+          "frames": 10776,
+          "sha256": "b7ee4840b6f02ee8f48464478a94703768dc7421642843c6086e09cecf867e57",
+          "offset24k": 180,
+          "frames24k": 3504
+        },
+        {
+          "frames": 10921,
+          "sha256": "a0a7f90677cbe93b2968abca0227efffa2bffcb3e7378b5a7377e20993ef57a3",
+          "offset24k": 3180,
+          "frames24k": 3504
+        }
+      ]
+    }
+  ]
+}

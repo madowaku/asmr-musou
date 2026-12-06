@@ -120,9 +120,9 @@
   const origSfx = C.sfx;
   const buffers = new WeakMap();
   let lastTray = -Infinity, take = 0;
-  function texture(c, name, time, x, gain, speed) {
-    const pcm = L.audio.materialTake?.('synth_' + name, take);
-    if (!pcm || scaleGain() <= 0) return;
+  function texture(c, name, time, x, gain, speed, index=take, volume=scaleGain()) {
+    const pcm = L.audio.materialTake?.('synth_' + name, index);
+    if (!pcm || volume <= 0) return;
     let buffer = buffers.get(pcm);
     if (!buffer) {
       buffer = c.createBuffer(1, pcm.length, name.startsWith('bari_') ? 24000 : L.audio.context.sampleRate);
@@ -132,7 +132,7 @@
     const src = c.createBufferSource();
     src.buffer = buffer;
     src.playbackRate.value = speed;
-    route(c, src, x).gain.value = gain * scaleGain();
+    route(c, src, x).gain.value = gain * volume;
     src.start(time);
   }
 
@@ -152,6 +152,12 @@
     const t = c.currentTime, x = at.x;
 
     switch (kind) {
+      case 'tray_land': {
+        const wax=at.material==='wax';
+        texture(c,wax?'bari_shell':'soap_clack',t,at.x,wax ? .19 : .14,
+          wax?1.32:1.08,take,at.volume);
+        return;
+      }
       case 'giant_contact': {
         const m = at.material === 'squeeze' ? 'wax' : at.material;
         const speed = .89 + Math.random() * .15;
@@ -162,6 +168,32 @@
           lastTray = t;
           take++;
           const weight = Math.min(1, .45 + gap * 4);
+          if (at.detail && L.audio.materialTake?.('synth_bari_shell',0)) {
+            if (m==='soap') {
+              const cuts=at.cuts || [x], n=Math.min(3,cuts.length);
+              for(let i=0;i<n;i++) {
+                const pos=cuts[Math.round(i*(cuts.length-1)/Math.max(1,n-1))];
+                const gain=weight/Math.sqrt(n);
+                texture(c,'bari_snow',t+i*.021,pos,.42*gain,speed+i*.04,take+i);
+                texture(c,'bari_micro',t+.009+i*.021,pos,.21*gain,1.07+i*.06);
+              }
+              texture(c,'soap_cut',t,x,.22*weight,speed);
+              texture(c,'soap_crumble',t+.064,cuts[cuts.length-1],.18*weight,speed);
+            } else if (!at.broken) {
+              texture(c,'bari_soft',t,x,.24,.84);
+              texture(c,'bari_snap',t+.016,x,.38,1.07);
+              texture(c,'bari_shell',t+.029,x,.23,1.21);
+              tone(c,t,.076,270,142,.06,x);
+            } else {
+              texture(c,'bari_shell',t,x,.54,speed);
+              texture(c,'bari_break',t+.009,x,.34,speed);
+              texture(c,'bari_shell',t+.044,x+45,.33,1.16,take+1);
+              texture(c,'wax_cut',t+.018,x,.22,speed);
+              texture(c,'bari_soft',t+.094,x,.22,.89);
+              tone(c,t,.13,300,108,.08,x);
+            }
+            return;
+          }
           if (L.audio.materialTake?.('synth_bari_micro', 0)) {
             if (m === 'soap') {
               const cuts = at.cuts || [x], count = Math.min(3, cuts.length);

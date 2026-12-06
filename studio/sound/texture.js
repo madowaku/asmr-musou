@@ -65,6 +65,9 @@
     for (const [name, bytes] of Object.entries(globalThis.BariPCM || {})) {
       bank['synth_bari_' + name] = [decode(bytes)];
     }
+    for (const [name, takes] of Object.entries(globalThis.FracturePCM || {})) {
+      bank['synth_bari_' + name] = takes.map(decode);
+    }
     engine.bank = bank;
   };
 })();

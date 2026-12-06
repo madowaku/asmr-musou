@@ -15,3 +15,11 @@ docs/v2/listen-texture.html を開き、音量を小さめに固定。石鹸の�
 対象は図鑑のリアル素材のみ。比較WAVは通常9素材のまま。camera-game-lab の .worktrees/biri-biri (beb8a5d) で docs/BARI_FEEL_20261022.md、src/bariBari/{soundFeel,materialMotion,audio}.js と docs/bari-bari-audio.json を参照。python docs/v2/build-bari.py が共有原音3点と加工済み4点のSHA-256を照合。出典は studio/sound/bari-sources.json。24 kHz、短縮、端のフェードとゲイン調整。石鹸は一度に最大3音を18ms間隔、ロウは亀裂と破断に別の音を使用。カメラなし。石鹸をなぞる操作とロウの2回押しは維持。
 
 動画 SGs14ptTRso の色の異なる削り面、EnnGZ3n4gUQ の手元の小片を参考にした。nY7QrZEQKqE は押す場面、dxmmObl2JLk は冒頭タイトルまで。映像や音源の取り込み、音声の聴取評価はしていない。薄いロウ片の傾きと着地はBARIBARIの既存研究を参照した。
+
+## REAL TEXTURE AUDIO 2 — 2026-12-06
+
+研究版の「リアル素材を触る」で前版（4e921d8 の音）と「雪と卵の殻」を切替。既定は後者。比較は同じ位置を置き直して行う。?sound=A は合成のみで切替非表示。通常の9素材と既存の比較WAV、響きの世界は対象外。
+
+python docs/v2/build-fracture.py でローカルLuminaの録音台帳に対して全6テイクを検証し、必要な部分だけを24 kHzに変換。出典、元PCMハッシュ、切り出し位置は studio/sound/fracture-sources.json。ゲーム内用途のライセンスは studio/sound/Lumina-LICENSE.txt 参照。雪を踏む音を石鹸の削り始めに、卵殻をロウのひび、割れと着地に使用。着地は破片の描画時計で判定し、1区画1回まで、65ms以内の重複・非表示・動き軽減時の遅延音を抑制。
+
+390×844 のEdgeで横なぞり2回、ロウ2か所を各2回押す操作を比較。録音はゲーム内バスから取得。新旧の聴感、実機スピーカーでの違いは未判定。
