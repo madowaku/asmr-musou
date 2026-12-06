@@ -172,6 +172,28 @@
         take++;
         const play=(name,delay,gain,rate)=>texture(c,name,t+delay,x,gain,rate,take,at.volume);
         switch(at.action) {
+          case 'peel':
+            play('wax_peel',0,.48,.74+.53*h);
+            play('bari_micro',.012,.18,.83+.39*h);break;
+          case 'lift':
+            play('wax_snap',0,.42,.89+.22*h);
+            play('bari_soft',.037,.22,1.16);break;
+          case 'honeyPop':
+            play('bubble_pop',0,.42,.67+.26*h);
+            play('jelly_cut',.019,.31,.69+.17*h);
+            play('beadslime_stretch',.043,.32,.81);break;
+          case 'honeyLift':
+            play('bari_air',0,.22,.79);play('sponge_drip',.088,.46,.74);break;
+          case 'clickBead':
+            play('beadslime_plink',0,.43,1.06-.28*h);
+            play('soap_clack',.004,.31,.88+.05*(take%5));
+            tone(c,t,.076,1180-320*h,1050-320*h,.035,x,'sine',.002,at.volume);break;
+          case 'releaseBeads':
+            for(let i=0;i<Math.min(6,2+Math.ceil(h*5));i++) {
+              texture(c,'grain_beadslime',t+.012*i+.005*i*i,x+(i%2?1:-1)*i*33,
+                .47/(1+.22*i),.88+.06*i,take+i,at.volume);
+            }
+            play('soap_crumble',.018,.31,1.26);break;
           case 'balloon': {
             // Keep individual attacks audible when one swipe crosses several balloons.
             const start=Math.min(t+.084,Math.max(t,balloonNext));

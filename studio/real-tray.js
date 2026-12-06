@@ -6,6 +6,9 @@
   const label = (ja, english) => en ? english : ja;
   let toy=null;
   const art = {
+    layers: {hint:label('左右どちらからでも、一枚ずつ剥がそう','Swipe either way to peel one layer.')},
+    honey: {hint:label('ゆっくり押し込んで、蜜をしぼろう','Press and hold to squeeze out honey.')},
+    magnet: {hint:label('粒を集めて、好きな場所で指を離そう','Gather beads and release them anywhere.')},
     balloon: {hint:label('色で音色、大きさで高さが変わるよ','Pop balloons. Color sets the tone, size sets the pitch.')},
     ice: {hint:label('指でなぞって薄氷にひびを入れる','Trace a path to crack the ice.')},
     sand: {hint:label('端まで切ると崩れるよ。長押しで元通り','Cut all the way across. Hold to rebuild.')},
@@ -15,7 +18,7 @@
     wax: { bounds: [78,67,1194,1213], hint: label('ロウを同じ場所で2回押すと割れます','Press a spot twice to snap the wax.') }
   };
   if (en) {
-    for(const [id,name] of Object.entries({ice:'Ice',sand:'Sand',wrap:'Bubbles',balloon:'Balloons'}))
+    for(const [id,name] of Object.entries({ice:'Ice',sand:'Sand',wrap:'Bubbles',balloon:'Balloons',layers:'Wax layers',honey:'Honey',magnet:'Beads'}))
       tray.querySelector('[data-real='+id+']').textContent=name;
     byId('real-open').textContent = 'Touch realistic materials';
     tray.querySelector('[data-real=kohaku]').textContent='Candy';
@@ -192,7 +195,7 @@
     pointer = null; release=null;
     pieces = [];
     lastLanding=-Infinity;
-    toy=['ice','sand','wrap','balloon'].includes(kind)?window.makeTrayToy(kind,ctx,cue,hint,reduced):null;
+    toy=['ice','sand','wrap','balloon','layers','honey','magnet'].includes(kind)?window.makeTrayToy(kind,ctx,cue,hint,reduced):null;
     tray.querySelectorAll('[data-real]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.real===kind)));
     byId('real-hint').textContent=art[kind].hint;
     if(toy) {

@@ -28,6 +28,243 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
     return t;
   }
   function up(){hold=null;}
+  if(kind==='layers') {
+    const hues=[345,32,51,161,204,267];
+    let index=0, offset=0, origin=null, sign=1, step=0, flip=null;
+    const surface=new Path2D();
+    surface.roundRect(74,65,492,470,87);
+    // Cache the lower layers while the finger rolls back the top sheet.
+    const stack=document.createElement('canvas');stack.width=stack.height=640;
+    const under=stack.getContext('2d');
+    let cached=-1;
+    function sheet(i,y,c) {
+      const h=hues[i%hues.length];
+      c.save();c.translate(0,y);
+      const g=c.createLinearGradient(100,85,480,535);
+      g.addColorStop(0,'hsl('+h+' 96% 86%)');
+      g.addColorStop(.58,'hsl('+h+' 81% 69%)');
+      g.addColorStop(1,'hsl('+h+' 68% 54%)');
+      c.fillStyle=g;c.fill(surface);
+      c.strokeStyle='#ffffff77';c.lineWidth=4;c.stroke(surface);
+      c.clip(surface);
+      for(let j=0;j<480;j++) {
+        const a=(j*293+i*37)%494,b=(j*j*17+j*41)%476;
+        c.fillStyle=j%2?'#fff9ec49':'#84394113';
+        c.fillRect(74+a,65+b,1+j%3,1+j%3);
+      }
+      // Each layer has its own embossed rosette.
+      const petals=5+i%6;
+      for(let j=0;j<petals;j++) {
+        c.save();c.translate(320,300);c.rotate(j*2*Math.PI/petals);
+        c.beginPath();c.ellipse(0,-85,155/petals,55,0,0,Math.PI*2);
+        c.strokeStyle='#6e334526';c.lineWidth=9;c.stroke();
+        c.translate(-2,-4);c.strokeStyle='#fff9dc88';c.lineWidth=4;c.stroke();c.restore();
+      }
+      c.beginPath();c.arc(320,300,157,0,Math.PI*2);c.lineWidth=4;c.strokeStyle='#ffffff55';c.stroke();
+      c.beginPath();c.arc(320,300,21,0,Math.PI*2);c.fillStyle='#fff5c687';c.fill();c.restore();
+    }
+    return {
+      down(p) {
+        if(flip || p.y<50 || p.y>575) return;
+        origin=p.x-sign*offset;
+        if(!offset) sign=p.x>320?-1:1;
+      },
+      move(a,b,v) {
+        if(origin===null || flip) return;
+        if(!offset && Math.abs(b.x-origin)>8) sign=Math.sign(b.x-origin);
+        offset=Math.min(492,Math.max(offset,sign*(b.x-origin)));
+        const next=Math.floor(offset/32);
+        if(next>step) {
+          step=next;
+          if(performance.now()-last>41) {cue('peel',320+sign*(offset-246),v);last=performance.now();}
+        }
+        if(offset>=418) {
+          cue('lift',320+sign*210,index/5);
+          flip={time:performance.now(),from:offset};origin=null;
+        }
+      },
+      up(cancel=false) {
+        if(origin!==null && offset && !cancel) hint('続きは同じ方向になぞって剥がす','Swipe the same way to finish peeling.');
+        origin=null;
+      },
+      draw(now) {
+        if(flip) {
+          const t=reduced.matches?1:Math.min(1,(now-flip.time)/155);
+          offset=flip.from+(492-flip.from)*t;
+          if(t===1) {
+            index=(index+1)%hues.length;flip=null;offset=step=0;
+            hint('左右どちらからでも、一枚ずつ剥がそう','Swipe either way to peel one layer.');
+          }
+        }
+        wash('#fff2e3','#dfc6b4');
+        c.save();c.shadowBlur=27;c.shadowColor='#74312966';c.shadowOffsetY=14;
+        c.translate(0,65);c.fillStyle='#b66c66';c.fill(surface);c.restore();
+        if(cached!==index) {
+          under.clearRect(0,0,640,640);
+          for(let j=5;j>=1;j--) sheet(index+j,j*13,under);
+          cached=index;
+        }
+        c.drawImage(stack,0,0);
+        c.save();
+        if(sign<0) {c.translate(640,0);c.scale(-1,1);}
+        const edge=74+offset;
+        c.save();c.beginPath();c.rect(edge,0,640,640);c.clip();sheet(index,0,c);c.restore();
+        const w=Math.min(85,offset*.68,(492-offset)*.9);
+        if(w>1) {
+          c.save();c.clip(surface);
+          const fold=c.createLinearGradient(edge-w,0,edge+12,0);
+          fold.addColorStop(0,'#5b30252b');fold.addColorStop(.17,'#923a4e66');
+          fold.addColorStop(.19,'hsl('+hues[index]+' 75% 60%)');
+          fold.addColorStop(.66,'#fff4e1');fold.addColorStop(1,'hsl('+hues[index]+' 80% 68%)');
+          c.fillStyle=fold;c.fillRect(edge-w,65,w+12,470);c.restore();
+        }
+        c.restore();return !!flip;
+      }
+    };
+  }
+  if(kind==='honey') {
+    const cells=[];
+    for(let row=-3;row<=3;row++) for(let col=-3;col<=3;col++) {
+      const x=320+(col+(row%2)*.5)*82,y=309+row*71;
+      if(Math.hypot(x-320,y-309)>260) continue;
+      const shape=new Path2D();
+      for(let j=0;j<6;j++) {
+        const a=(j+.5)*Math.PI/3;
+        shape[j?'lineTo':'moveTo'](x+43*Math.cos(a),y+43*Math.sin(a));
+      }
+      shape.closePath();cells.push({x,y,shape,tint:random(),depth:0});
+    }
+    let finger=null,previous=0,drip=null;
+    function press(p) {
+      if(!cells.some(q=>c.isPointInPath(q.shape,p.x,p.y))) return;
+      finger=p;previous=performance.now();drip=null;
+    }
+    return {
+      down:press,
+      move(a,b) {if(finger) finger=b;else press(b);},
+      up(cancel=false) {
+        if(finger && !cancel && cells.some(q=>q.depth>=1 && Math.hypot(q.x-finger.x,q.y-finger.y)<52)) {
+          drip={...finger,time:performance.now()};cue('honeyLift',finger.x);
+        }
+        finger=null;
+      },
+      draw(now) {
+        wash('#fff1bd','#edb86c');
+        const dt=Math.min(48,now-previous);previous=now;
+        let flowing=false;
+        for(const q of cells) {
+          const {x,y,shape}=q;
+          const distance=finger?Math.hypot(x-finger.x,y-finger.y):Infinity;
+          if(distance<133 && q.depth<1) {
+            q.depth=Math.min(1,q.depth+dt/(220+distance*6));
+            if(q.depth===1) {
+              q.open=now;
+              if(now-last>60) {cue('honeyPop',x,q.tint);last=now;}
+            }
+          }
+          const opened=q.depth===1;
+          const flow=opened?(reduced.matches?1:Math.min(1,(now-q.open)/660)):0;
+          if(opened && flow<1) flowing=true;
+          c.save();c.translate(0,7);c.fillStyle='#b85c11';c.fill(shape);c.restore();
+          const g=c.createRadialGradient(x-10,y-14,3,x,y,47);
+          g.addColorStop(0,opened?'#ffba13':'#fff0a3');
+          g.addColorStop(.66,opened?'#e67900':'hsl('+(38+q.tint*8)+' 97% 60%)');
+          g.addColorStop(1,opened?'#8a3602':'#d5730e');
+          c.fillStyle=g;c.fill(shape);c.strokeStyle='#fff1a8';c.lineWidth=4;c.stroke(shape);
+          disk(x,y,31*q.depth,'#a749012e');
+          c.beginPath();c.ellipse(x-12,y-15,opened?12:8,4,-.62,0,Math.PI*2);
+          c.fillStyle='#fffce1ca';c.fill();
+          if(opened) {
+            const squeeze=Math.max(0,1-distance/66);
+            const dy=flow*32+10*squeeze;
+            c.strokeStyle='#ffad06cf';c.lineCap='round';c.lineWidth=15;
+            c.beginPath();c.moveTo(x,y+7);c.lineTo(x,y+dy);c.stroke();
+            disk(x,y+dy,8+flow*5,'#ffac00');disk(x-4,y+dy-4,3,'#fff5ad');
+          }
+        }
+        if(drip) {
+          const t=(now-drip.time)/430;
+          if(t>=1 || reduced.matches) drip=null;
+          else {
+            c.save();c.globalAlpha=1-t;disk(drip.x,drip.y+70*t*t,12-t*5,'#d87500');
+            disk(drip.x-3,drip.y+70*t*t-3,3,'#fff4a6');c.restore();
+          }
+        }
+        return !!finger || flowing || !!drip;
+      }
+    };
+  }
+  if(kind==='magnet') {
+    const beads=Array.from({length:70},(_,i)=>({
+      x:55+i%10*59+random()*29,y:48+Math.floor(i/10)*84+random()*46,
+      vx:0,vy:0,hue:[205,184,235,34,339][i%5]
+    }));
+    let finger=null,count=0,previous=0;
+    function attract(p) {
+      finger=p;
+      for(const b of beads) {
+        if(b.slot!==undefined || Math.hypot(p.x-b.x,p.y-b.y)>110) continue;
+        b.slot=count++;b.clicked=false;
+      }
+    }
+    return {
+      down(p){previous=performance.now();attract(p);},
+      move(a,b){sweep(a,b,(x,y)=>attract({x,y}));},
+      up(cancel=false) {
+        if(count && !cancel) cue('releaseBeads',finger.x,count/70);
+        for(const b of beads) if(b.slot!==undefined) {
+          const a=b.slot*2.39996;
+          b.vx=Math.cos(a)*(165+random()*190);b.vy=Math.sin(a)*(165+random()*190);
+          delete b.slot;
+        }
+        count=0;finger=null;
+      },
+      draw(now) {
+        const dt=Math.max(.001,Math.min(.033,(now-previous)/1000));previous=now;
+        wash('#303954','#151c32');
+        let moving=false;
+        if(finger) {
+          const reach=c.createRadialGradient(finger.x,finger.y,0,finger.x,finger.y,125);
+          reach.addColorStop(0,'#86fff577');reach.addColorStop(1,'#75afff00');
+          disk(finger.x,finger.y,125,reach);
+        }
+        for(const b of beads) {
+          if(b.slot!==undefined) {
+            const a=b.slot*2.39996,r=15*Math.sqrt(b.slot);
+            const dx=finger.x+Math.cos(a)*r-b.x,dy=finger.y+Math.sin(a)*r-b.y;
+            const follow=reduced.matches?1:1-Math.exp(-19*dt);
+            b.x+=dx*follow;b.y+=dy*follow;
+            if(!b.clicked && Math.hypot(dx,dy)<24 && now-last>28) {
+              b.clicked=true;cue('clickBead',b.x,b.slot/70);last=now;
+            }
+          } else {
+            b.x+=b.vx*dt;b.y+=b.vy*dt;
+            const damping=Math.exp(-(reduced.matches?18:4.1)*dt);
+            b.vx*=damping;b.vy*=damping;
+            if(Math.hypot(b.vx,b.vy)>2) moving=true;
+          }
+        }
+        // Resolve contacts on release so the last gathered cluster stays playable.
+        for(let i=0;i<beads.length;i++) {
+          const b=beads[i];
+          if(b.slot===undefined) for(let j=0;j<i;j++) {
+            const q=beads[j],dx=b.x-q.x,dy=b.y-q.y,d=Math.hypot(dx,dy);
+            if(q.slot!==undefined || d>=27 || !d) continue;
+            const k=(27-d)/d*.5;
+            b.x+=dx*k;b.y+=dy*k;q.x-=dx*k;q.y-=dy*k;
+          }
+          if(b.x<15 || b.x>625) b.vx*=-.55;
+          if(b.y<15 || b.y>625) b.vy*=-.55;
+          b.x=Math.min(625,Math.max(15,b.x));b.y=Math.min(625,Math.max(15,b.y));
+          const g=c.createRadialGradient(b.x-5,b.y-6,1,b.x,b.y,15);
+          g.addColorStop(0,'white');g.addColorStop(.24,'hsl('+b.hue+' 70% 78%)');
+          g.addColorStop(.59,'hsl('+b.hue+' 47% 41%)');g.addColorStop(.82,'#101828');g.addColorStop(1,'#ccf1ff');
+          disk(b.x,b.y+4,15,'#0005');disk(b.x,b.y,15,g);
+        }
+        return !!finger || moving;
+      }
+    };
+  }
   if(kind==='balloon') {
     const colors=[349,39,173,257,201,322,14,144];
     let clock=0, previousTime, serial=0;
