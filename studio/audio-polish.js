@@ -184,6 +184,23 @@
             play('beadslime_stretch',.043,.32,.81);break;
           case 'honeyLift':
             play('bari_air',0,.22,.79);play('sponge_drip',.088,.46,.74);break;
+          case 'linkBead': {
+            const note=[523,587,659,784,880][Math.round(at.amount*69)%5];
+            play('beadslime_plink',0,.39,1.15-.31*h);play('soap_clack',.005,.26,.93);
+            tone(c,t,.094,note*1.12,note,.039,x,'sine',.002,at.volume,.012);break;
+          }
+          case 'unlinkBeads': {
+            const n=Math.min(9,2+Math.ceil(at.amount*18));
+            for(let i=0;i<n;i++) texture(c,'grain_beadslime',t+.011*i+.002*i*i,
+              x+(i%2?1:-1)*i*29,.43/(1+i*.16),1.23-.055*i,take+i,at.volume);
+            play('soap_crumble',.017,.33,.93);break;
+          }
+          case 'repelBeads':
+            play('bari_air',0,.12+.14*h,.73+.46*h);
+            play('bubble_pop',.005,.29+.15*h,.78+.31*h);break;
+          case 'beadImpact':
+            play('beadslime_plink',0,.21+.26*h,.91+h*.41);
+            play('soap_clack',.003,.15+.18*h,1.07);break;
           case 'clickBead':
             play('beadslime_plink',0,.43,1.06-.28*h);
             play('soap_clack',.004,.31,.88+.05*(take%5));

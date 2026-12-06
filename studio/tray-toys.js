@@ -200,6 +200,99 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
       vx:0,vy:0,hue:[205,184,235,34,339][i%5]
     }));
     let finger=null,count=0,previous=0;
+    // Chain anchors are sampled by distance along the gesture, not by frame count.
+    let mode='gather', nextLink=0, travel=0, lastImpact=-Infinity;
+    const chain=[], trail=[];
+    const clamp=v=>Math.max(16,Math.min(624,v));
+    function trace(p) {
+      const point={x:clamp(p.x),y:clamp(p.y)};
+      const head=trail[0];
+      if(head) {
+        const d=Math.hypot(point.x-head.x,point.y-head.y);
+        if(d<2) return;
+        travel+=d;
+      }
+      trail.unshift({...point,s:travel});
+      while(trail.length>2 && travel-trail[trail.length-2].s>2100) trail.pop();
+      finger=point;
+    }
+    function anchors() {
+      const result=[];
+      let j=0;
+      for(let i=0;i<70 && i*30<=travel;i++) {
+        const s=travel-i*30;
+        while(j+1<trail.length && trail[j+1].s>s) j++;
+        const a=trail[j],b=trail[j+1]||a;
+        const f=(a.s-s)/(a.s-b.s||1);
+        result.push({x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f});
+      }
+      return result;
+    }
+    function link(now,dt) {
+      const targets=anchors();
+      if(now>=nextLink && chain.length<targets.length) {
+        const end=targets[chain.length];
+        let nearest=null, dist=128;
+        for(const b of beads) if(b.slot===undefined) {
+          const d=Math.hypot(end.x-b.x,end.y-b.y);
+          if(d<dist) {nearest=b;dist=d;}
+        }
+        if(nearest) {
+          nearest.slot=chain.length;nearest.clicked=false;
+          nearest.vx=nearest.vy=0;chain.push(nearest);nextLink=now+47;
+        }
+      }
+      const follow=reduced.matches?1:1-Math.exp(-38*dt);
+      for(const b of chain) {
+        const target=targets[b.slot], dx=target.x-b.x,dy=target.y-b.y;
+        b.x+=dx*follow;b.y+=dy*follow;
+        if(!b.clicked && Math.hypot(dx,dy)*(1-follow)<17 && now-last>30) {
+          b.clicked=true;last=now;
+          cue('linkBead',b.x,b.slot/69);
+        }
+      }
+      // Leave a narrow channel around the string, so loose beads never mask a link.
+      for(const b of beads) if(b.slot===undefined) {
+        for(const q of chain) {
+          const dx=b.x-q.x,dy=b.y-q.y,d=Math.hypot(dx,dy);
+          if(d>=35) continue;
+          const angle=d<.01?b.hue:Math.atan2(dy,dx);
+          b.x+=Math.cos(angle)*(35-d);b.y+=Math.sin(angle)*(35-d);
+        }
+      }
+      c.lineCap='round';c.lineWidth=7;c.strokeStyle='#a9fff2bc';c.beginPath();
+      for(const b of chain) {
+        if(b.slot && Math.hypot(b.x-chain[b.slot-1].x,b.y-chain[b.slot-1].y)<48) c.lineTo(b.x,b.y);
+        else c.moveTo(b.x,b.y);
+      }
+      c.stroke();
+    }
+    function repel(p,speed) {
+      finger={x:clamp(p.x),y:clamp(p.y)};
+      const range=118+speed*55;
+      let strength=0;
+      for(const b of beads) {
+        const dx=b.x-finger.x,dy=b.y-finger.y,d=Math.hypot(dx,dy);
+        if(d>=range) continue;
+        const push=(1-d/range)**1.35*(540+speed*380)*(reduced.matches ? .42 : 1);
+        const a=d>.01?Math.atan2(dy,dx):b.hue;
+        const ux=Math.cos(a),uy=Math.sin(a);
+        const impulse=Math.max(0,push-b.vx*ux-b.vy*uy);
+        b.vx+=ux*impulse;b.vy+=uy*impulse;
+        strength=Math.max(strength,impulse);
+      }
+      const now=performance.now();
+      if(strength>45 && now-last>55) {
+        last=now;cue('repelBeads',finger.x,Math.min(1,strength/700));
+      }
+    }
+    function strike(b,now) {
+      if(mode!=='repel' || now-lastImpact<53) return;
+      const speed=Math.hypot(b.vx,b.vy);
+      if(speed<95) return;
+      lastImpact=now;
+      cue('beadImpact',b.x,Math.min(1,speed/560));
+    }
     function attract(p) {
       finger=p;
       for(const b of beads) {
@@ -208,9 +301,33 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
       }
     }
     return {
-      down(p){previous=performance.now();attract(p);},
-      move(a,b){sweep(a,b,(x,y)=>attract({x,y}));},
+      setMode(next) {
+        if(mode===next) return;
+        this.up(true);mode=next;last=lastImpact=-Infinity;
+      },
+      down(p){
+        previous=performance.now();
+        if(mode==='chain') trace(p);
+        else if(mode==='repel') repel(p,.32);
+        else attract(p);
+      },
+      move(a,b,v){
+        if(mode==='chain') trace(b);
+        else if(mode==='repel') sweep(a,b,(x,y)=>repel({x,y},v));
+        else sweep(a,b,(x,y)=>attract({x,y}));
+      },
       up(cancel=false) {
+        if(mode==='chain') {
+          if(chain.length && !cancel) cue('unlinkBeads',chain[0].x,chain.length/70);
+          for(const b of chain) {
+            const prev=chain[b.slot-1]||chain[1]||b;
+            const a=Math.atan2(b.y-prev.y,b.x-prev.x)+(b.slot%2?1:-1)*1.45;
+            const speed=cancel?0:(reduced.matches?75:155+random()*190);
+            b.vx=Math.cos(a)*speed;b.vy=Math.sin(a)*speed;
+            delete b.slot;
+          }
+          chain.length=trail.length=0;nextLink=travel=0;finger=null;return;
+        }
         if(count && !cancel) cue('releaseBeads',finger.x,count/70);
         for(const b of beads) if(b.slot!==undefined) {
           const a=b.slot*2.39996;
@@ -225,11 +342,17 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
         let moving=false;
         if(finger) {
           const reach=c.createRadialGradient(finger.x,finger.y,0,finger.x,finger.y,125);
-          reach.addColorStop(0,'#86fff577');reach.addColorStop(1,'#75afff00');
+          reach.addColorStop(0,mode==='repel'?'#ff916d9e':'#86fff577');reach.addColorStop(1,'#75afff00');
           disk(finger.x,finger.y,125,reach);
+          if(mode==='repel') {
+            ring(finger.x,finger.y,40,'#ffcca377',3);
+            ring(finger.x,finger.y,88,'#ffcca343',2);
+          }
+          if(mode==='chain') link(now,dt);
         }
         for(const b of beads) {
           if(b.slot!==undefined) {
+            if(mode==='chain') continue;
             const a=b.slot*2.39996,r=15*Math.sqrt(b.slot);
             const dx=finger.x+Math.cos(a)*r-b.x,dy=finger.y+Math.sin(a)*r-b.y;
             const follow=reduced.matches?1:1-Math.exp(-19*dt);
@@ -250,16 +373,32 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
           if(b.slot===undefined) for(let j=0;j<i;j++) {
             const q=beads[j],dx=b.x-q.x,dy=b.y-q.y,d=Math.hypot(dx,dy);
             if(q.slot!==undefined || d>=27 || !d) continue;
+            if(mode==='repel') {
+              const relative=((b.vx-q.vx)*dx+(b.vy-q.vy)*dy)/d;
+              if(relative<0) {
+                strike(Math.hypot(b.vx,b.vy)>Math.hypot(q.vx,q.vy)?b:q,now);
+                const impulse=-.78*relative/d;
+                b.vx+=dx*impulse;b.vy+=dy*impulse;q.vx-=dx*impulse;q.vy-=dy*impulse;
+              }
+            }
             const k=(27-d)/d*.5;
             b.x+=dx*k;b.y+=dy*k;q.x-=dx*k;q.y-=dy*k;
           }
+          if(b.x<15 || b.x>625 || b.y<15 || b.y>625) strike(b,now);
           if(b.x<15 || b.x>625) b.vx*=-.55;
           if(b.y<15 || b.y>625) b.vy*=-.55;
           b.x=Math.min(625,Math.max(15,b.x));b.y=Math.min(625,Math.max(15,b.y));
+        }
+        // Draw attached beads last, including when the path doubles back.
+        const ordered=chain.length ? beads.filter(b=>b.slot===undefined).concat(chain) : beads;
+        for(const b of ordered) {
+          if(chain.length && b.slot===undefined) c.globalAlpha=.68;
+          if(mode==='chain' && b.slot!==undefined) ring(b.x,b.y,17,'#adfff1',3);
           const g=c.createRadialGradient(b.x-5,b.y-6,1,b.x,b.y,15);
           g.addColorStop(0,'white');g.addColorStop(.24,'hsl('+b.hue+' 70% 78%)');
           g.addColorStop(.59,'hsl('+b.hue+' 47% 41%)');g.addColorStop(.82,'#101828');g.addColorStop(1,'#ccf1ff');
           disk(b.x,b.y+4,15,'#0005');disk(b.x,b.y,15,g);
+          c.globalAlpha=1;
         }
         return !!finger || moving;
       }

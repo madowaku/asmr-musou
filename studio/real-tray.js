@@ -181,7 +181,27 @@
     ctx.restore();return !!gather;
   }
 
+  let magnetMode='gather';
+  const magnetHints={
+    gather:art.magnet.hint,
+    chain:label('指で線を描いて、離すとジャラッ','Draw a chain, then lift to scatter it.'),
+    repel:label('タップで弾く。素早くなぞると強く反発','Tap to repel. Swipe faster for a stronger push.')
+  };
+  function setMagnetMode(mode) {
+    magnetMode=mode;
+    toy.setMode(mode);
+    byId('magnet-tools').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.magnet===mode)));
+    byId('real-hint').textContent=magnetHints[mode];
+    surface.setAttribute('aria-label',magnetHints[mode]);
+    draw();
+  }
+  if(en) byId('magnet-tools').setAttribute('aria-label','Magnet play');
+  tray.querySelectorAll('[data-magnet]').forEach(b=>{
+    if(en) b.textContent={gather:'Gather',chain:'Chain',repel:'Repel'}[b.dataset.magnet];
+    b.onclick=()=>{if(kind==='magnet' && pointer===null) setMagnetMode(b.dataset.magnet);};
+  });
   function reset(next) {
+    byId('magnet-tools').hidden=next!=='magnet';
     core=gather=cake=null;
     candies=next==='kohaku'?makeCandy():[];
     kind = next;
@@ -200,6 +220,7 @@
     byId('real-hint').textContent=art[kind].hint;
     if(toy) {
       image=null;
+      if(kind==='magnet') {setMagnetMode(magnetMode);return;}
       surface.setAttribute('aria-label',art[kind].hint);
       draw();return;
     }
