@@ -193,6 +193,13 @@
             play('beadslime_plink',0,.42,1.18-.34*h);
             [523,659,784].forEach((hz,i)=>tone(c,t+i*.046,.23,hz*1.04,hz,.034,x,'sine',.003,at.volume,.014));
             break;
+          case 'loopSpring': {
+            const hz=392+196*h;
+            play('beadslime_plink',0,.33,1.05+.2*h);
+            tone(c,t,.24,hz*1.48,hz,.038,x,'sine',.002,at.volume,.016);
+            tone(c,t+.083,.19,hz*1.34,hz*1.5,.021,x,'sine',.004,at.volume,.012);
+            break;
+          }
           case 'loopRoll':
             play('beadslime_plink',0,.26,.86+.25*h);play('soap_clack',.013,.16,.92);break;
           case 'unlinkBeads': {

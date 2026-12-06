@@ -188,7 +188,7 @@
     repel:label('タップで弾く。素早くなぞると強く反発','Tap to repel. Swipe faster for a stronger push.')
   };
   function loopHint(closed) {
-    const text=closed?label('輪の粒を引いて移動、タップでほどく','Drag a bead to move the loop. Tap to scatter.'):magnetHints.chain;
+    const text=closed?label('長押しで伸ばす・ドラッグで移動・タップでほどく','Hold to stretch, drag to move, tap to scatter.'):magnetHints.chain;
     byId('real-hint').textContent=text;
     surface.setAttribute('aria-label',text);
   }
