@@ -47,7 +47,7 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced) {
         if(((x-b.x)/(b.r+4))**2+((y-b.y)/(b.r*1.17+4))**2>1) continue;
         balloons.splice(i,1);
         bursts.push({...b,at:clock});
-        cue('balloon',b.x,(66-b.r)/20);
+        cue('balloon',b.x,(66-b.r)/20,b.h);
         break;
       }
     }

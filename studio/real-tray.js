@@ -6,7 +6,7 @@
   const label = (ja, english) => en ? english : ja;
   let toy=null;
   const art = {
-    balloon: {hint:label('昇る風船をタップ！ なぞると連続で割れるよ','Tap rising balloons or swipe to pop a row.')},
+    balloon: {hint:label('色で音色、大きさで高さが変わるよ','Pop balloons. Color sets the tone, size sets the pitch.')},
     ice: {hint:label('指でなぞって薄氷にひびを入れる','Trace a path to crack the ice.')},
     sand: {hint:label('砂をなぞって切る。長押しで固め直す','Slice the sand. Hold to pack it again.')},
     wrap: {hint:label('なぞって潰す。しぼんだ粒を長押しで復活','Swipe to pop. Hold a flat bubble to refill.')},
@@ -45,11 +45,11 @@
   // The same finger can revisit an exposed centre without breaking another cell.
   let core=null, gather=null, cake=null, candies=[];
   const hint=(ja,english)=>{byId('real-hint').textContent=label(ja,english);};
-  function cue(action,x,amount=0) {
+  function cue(action,x,amount=0,hue) {
     const current=pieces;
     const play=()=>{
       if(tray.open && current===pieces && !document.hidden)
-        LAB.combat.sfx('tray_after',{action,x:x*720/640,amount,adaptive,volume:Number(byId('volume').value)/100});
+        LAB.combat.sfx('tray_after',{action,x:x*720/640,amount,hue,adaptive,volume:Number(byId('volume').value)/100});
     };
     if(LAB.audio.context?.state==='running') play();
     else LAB.audio.unlock().then(ok=>{if(ok) play();});

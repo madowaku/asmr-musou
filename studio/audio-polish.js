@@ -74,13 +74,13 @@
     s.stop(t + dur + 0.02);
   }
 
-  function tone(c, t, dur, f0, f1, gain, x, type = 'sine', attack = 0.005) {
-    gain *= scaleGain();
+  function tone(c, t, dur, f0, f1, gain, x, type = 'sine', attack = 0.005, volume = scaleGain(), glide = dur) {
+    gain *= volume;
     if (gain <= 0.0001) return;
     const o = c.createOscillator();
     o.type = type;
     o.frequency.setValueAtTime(Math.max(35, f0), t);
-    o.frequency.exponentialRampToValueAtTime(Math.max(35, f1), t + dur);
+    o.frequency.exponentialRampToValueAtTime(Math.max(35, f1), t + glide);
     const g = route(c, o, x);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(gain, t + attack);
@@ -120,6 +120,19 @@
   const PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
   const origSfx = C.sfx;
   const buffers = new WeakMap();
+  // Hue keys match the balloon paint. Keep the tail in a pentatonic scale
+  // while the latex attack follows the exact radius, including on fast swipes.
+  const balloonColors = {
+    //       texture          gain   Hz      decay   starting pitch ratio
+    349: ['wax_snap',         .36, 261.63, .19, 1.48], // red
+     39: ['beadslime_plink',  .44, 659.26, .31, 1.01], // gold
+    173: ['sponge_drip',      .48, 392.00, .23,  .75], // aqua
+    257: ['kohaku_crust',     .32, 440.00, .35, 1.03], // purple
+    201: ['jelly_blip',       .38, 293.66, .26,  .64], // blue
+    322: ['kohaku_inner',     .27, 523.25, .20, 1.32], // pink
+     14: ['soap_clack',       .48, 329.63, .16, 1.64], // orange
+    144: ['soap_crumble',     .29, 587.33, .24,  .94]  // green
+  };
   let balloonNext=0;
   let lastTray = -Infinity, take = 0;
   function texture(c, name, time, x, gain, speed, index=take, volume=scaleGain()) {
@@ -163,11 +176,16 @@
             // Keep individual attacks audible when one swipe crosses several balloons.
             const start=Math.min(t+.084,Math.max(t,balloonNext));
             balloonNext=start+.021;
-            const rate=.66+.56*h;
-            texture(c,'bubble_cut',start,x,.54,rate,take,at.volume);
-            texture(c,'bari_break',start+.004,x,.24,rate*1.17,take,at.volume);
-            texture(c,'bubble_pop',start+.019,x,.29,rate*.87,take,at.volume);
-            texture(c,'bari_air',start+.038,x,.13,rate*1.15,take,at.volume);
+            const size=at.amount;
+            const rate=.66+.56*size;
+            const [clip,gain,hz,decay,bend]=balloonColors[at.hue] || balloonColors[349];
+            const volume=at.volume;
+            texture(c,'bubble_cut',start,x,.46,rate,take,volume);
+            texture(c,'bari_break',start+.004,x,.17,rate*1.17,take,volume);
+            texture(c,clip,start+.012,x,gain,.76+.48*size,take,volume);
+            // A shorter, higher pop for smaller balloons. The color note stays in tune.
+            const duration=decay*(1.2-.4*size);
+            tone(c,start+.009,duration,hz*bend,hz,.096,x,'sine',.003,volume,.029);
             break;
           }
           case 'fissure':
