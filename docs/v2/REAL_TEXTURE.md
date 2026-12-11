@@ -29,3 +29,13 @@ python docs/v2/build-fracture.py でローカルLuminaの録音台帳に対し�
 「雪と卵の殻」は07ea412の比較音。「指に合わせる」が今回の既定。石鹸は同じ距離をゆっくり、次に速くなぞる。キャンバス上の移動速度で雪の再生速度、粒の間隔、削れ音の比率が変わる。ロウは同じ箇所を2回押し、2回目を短く離す場合と長く保持する場合を比較。破断した指を離したときだけ水中の気泡と柔らかい音が戻る。圧力センサーは使用しない。
 
 追加のCC0録音はfelix.blumeの水中気泡2テイク。build-fracture.pyで台帳のSHA-256を照合。Edge 390×844で前版と新版の操作を自動比較し、破断後の戻り音は旧0回、新2回。新の短押し・長押しで再生速度1.11と0.94。実機の聴感評価は未実施。
+
+## TACTILE POLISH（薄氷・磁石の粒）— 2026-12-12
+
+研究ブランチ `research/tactile-polish`（`52f836b` 起点）で薄氷・磁石の粒の視覚演出と実録フォーリーを強化。図鑑内トレイ上部の「現行版 (52f836b) / ブラッシュアップ版」でリアルタイム比較可能（通常9素材・響きの世界は未変更）。
+
+`python docs/v2/build-tactile.py` でローカル Lumina 録音台帳（全7ソース・10テイク、すべて CC0-1.0・商用利用可）の SHA-256 を照合し、帯域制限・フェード・正規化した 24 kHz モノラル PCM を `studio/sound/tactile-pcm.js`（約109 KB）へ格納。出典・作者・URL・ライセンス・加工フィルタ・切り出し位置は `studio/sound/tactile-sources.json` に記録。
+- 薄氷：`davilca`（Break Ice）、`unfa`（Glass Break）、`BillyPalmer`（Glass lid on）、`damarlo`（Waterdrop falling on water surface）を使用。
+- 磁石の粒：`metrostock99`（2 SEAT BELT CLICKS）、`Breviceps`（Normal click）、`DBS_Sounds`（OBJCoin_coins_drop_on_table）を使用。
+
+Edge 390×844 で同一操作を比較録音し、聴感音量は薄氷 -30.6 / -30.7 LUFS、磁石 -39.5 / -40.0 LUFS。実機スピーカー・イヤホンでの聴感採否は本人の試遊後に判断。

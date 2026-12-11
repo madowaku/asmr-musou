@@ -68,6 +68,9 @@
     for (const [name, takes] of Object.entries(globalThis.FracturePCM || {})) {
       bank['synth_bari_' + name] = takes.map(decode);
     }
+    for (const [name, takes] of Object.entries(globalThis.TactilePCM || {})) {
+      bank['synth_tactile_' + name] = takes.map(decode);
+    }
     engine.bank = bank;
   };
 })();

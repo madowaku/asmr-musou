@@ -1,0 +1,160 @@
+{
+  "upstream": "https://github.com/LuminaBench/lumina-sfx/tree/81939e56b880532b2cb094954a50c5aa7a2ea302",
+  "license": "CC0-1.0 (commercial use permitted, no attribution required; Lumina-LICENSE.txt applies to repo snapshot)",
+  "sources": [
+    {
+      "file": "recipes/_recordings/milestone-ice.ts",
+      "title": "Break Ice",
+      "author": "davilca",
+      "url": "https://freesound.org/people/davilca/sounds/677230/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 32000,
+      "takes": [
+        {
+          "frames": 73280,
+          "sha256": "1535f42ca998488d32777d045b06c0efc8d8bc0f88210cf5f81227c9cc02fb57",
+          "offset24k": 3072,
+          "frames24k": 5280,
+          "filter": "highpass=f=260,lowpass=f=9500"
+        },
+        {
+          "frames": 118400,
+          "sha256": "bdba579f5ad9163a3f82962586cd0f044431586456520650820b8c686c7514c6",
+          "offset24k": 4032,
+          "frames24k": 5280,
+          "filter": "highpass=f=260,lowpass=f=9500"
+        }
+      ],
+      "key": "ice"
+    },
+    {
+      "file": "recipes/_recordings/window-glass-shatter.ts",
+      "title": "Glass Break",
+      "author": "unfa",
+      "url": "https://freesound.org/people/unfa/sounds/221528/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 32000,
+      "takes": [
+        {
+          "frames": 33106,
+          "sha256": "59540582c2b9d2039af4859ea9062e06c3c8133ce3f46070a0c58e9c6dd87b8d",
+          "offset24k": 0,
+          "frames24k": 4320,
+          "filter": "highpass=f=950,lowpass=f=10500"
+        }
+      ],
+      "key": "crystal"
+    },
+    {
+      "file": "recipes/_recordings/field-glass-lid.ts",
+      "title": "Glass lid on.wav",
+      "author": "BillyPalmer",
+      "url": "https://freesound.org/people/BillyPalmer/sounds/434999/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 32000,
+      "takes": [
+        {
+          "frames": 15040,
+          "sha256": "00097634b546fa71b8684bde81fc95ed59c7e36bd14af29440bae59c929c3000",
+          "offset24k": 1392,
+          "frames24k": 3840,
+          "filter": "highpass=f=700,lowpass=f=10000"
+        }
+      ],
+      "key": "clink"
+    },
+    {
+      "file": "recipes/_recordings/water-drops-from-spout.ts",
+      "title": "Waterdrop falling on water surface",
+      "author": "damarlo",
+      "url": "https://freesound.org/people/damarlo/sounds/736528/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 32000,
+      "takes": [
+        {
+          "frames": 26884,
+          "sha256": "4d8a0c3622ca175247381b20f1ec09cb7e957693650abe36081f3c82dfd6e2de",
+          "offset24k": 1272,
+          "frames24k": 5040,
+          "filter": "highpass=f=180,lowpass=f=7500"
+        },
+        {
+          "frames": 26244,
+          "sha256": "0a9c5f14ce2ad05f0ec2673beec7c8e88dbda895d62369880a4e4a8c02731a35",
+          "offset24k": 1872,
+          "frames24k": 5040,
+          "filter": "highpass=f=180,lowpass=f=7500"
+        }
+      ],
+      "key": "drop"
+    },
+    {
+      "file": "recipes/_recordings/car-seat-belt-click.ts",
+      "title": "2 SEAT BELT CLICKS.wav",
+      "author": "metrostock99",
+      "url": "https://freesound.org/people/metrostock99/sounds/345064/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 22050,
+      "takes": [
+        {
+          "frames": 5182,
+          "sha256": "6566aadc945bfdd684178c650a4e1dbbd6692aa7ca6236beaf5873feec4637de",
+          "offset24k": 1632,
+          "frames24k": 3120,
+          "filter": "highpass=f=320,lowpass=f=10500"
+        },
+        {
+          "frames": 5204,
+          "sha256": "84ab86d917072b0452af8093576a4fde9238171f50216c568e49661846b8cb75",
+          "offset24k": 552,
+          "frames24k": 3120,
+          "filter": "highpass=f=320,lowpass=f=10500"
+        }
+      ],
+      "key": "latch"
+    },
+    {
+      "file": "recipes/_recordings/response-microclick.ts",
+      "title": "Normal click",
+      "author": "Breviceps",
+      "url": "https://freesound.org/people/Breviceps/sounds/448086/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 36000,
+      "takes": [
+        {
+          "frames": 1657,
+          "sha256": "39b1e2394a539037e35d99b3d8a803c0cc9d3af887a17028505e12f87aa6b457",
+          "offset24k": 0,
+          "frames24k": 1105,
+          "filter": "highpass=f=450,lowpass=f=10500"
+        }
+      ],
+      "key": "micro"
+    },
+    {
+      "file": "recipes/_recordings/coin-pile-drop.ts",
+      "title": "OBJCoin_coins_drop_on_table_Olympus_LS-P4.wav",
+      "author": "DBS_Sounds",
+      "url": "https://freesound.org/people/DBS_Sounds/sounds/613164/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 24000,
+      "takes": [
+        {
+          "frames": 25537,
+          "sha256": "27567b033031044c73eee64eea61dfc72ef8c3510d674bdffd6731302bcda58b",
+          "offset24k": 72,
+          "frames24k": 4800,
+          "filter": "highpass=f=500,lowpass=f=10500"
+        }
+      ],
+      "key": "metal"
+    }
+  ]
+}

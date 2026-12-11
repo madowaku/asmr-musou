@@ -217,7 +217,7 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
       while(trail.length>2 && travel-trail[trail.length-2].s>2100) trail.pop();
       finger=point;
     }
-    let closed=false,grab=null,rebound=null,settleBudget=0,lastSettle=-Infinity;
+    let closed=false,grab=null,rebound=null,settleBudget=0,lastSettle=-Infinity,closeWave=0;
     function canClose() {
       const start=trail[trail.length-1];
       if(!start || travel<245 || travel>2040 || Math.hypot(start.x-finger.x,start.y-finger.y)>48) return false;
@@ -260,7 +260,7 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
         if(i===chain.length) attach(target,Infinity);
         Object.assign(chain[i],target);
       }
-      closed=true;loopHint(true);
+      closed=true;closeWave=performance.now();loopHint(true);
       cue('loopClose',finger.x,n/70);
       finger=null;
     }
@@ -487,11 +487,30 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
         if(grab?.stretch) {
           const q=chain[grab.slot];
           ring(q.x,q.y,23,'#ffdf90',5);
-          if(polish && !reduced.matches && grab.lockedAt) {
-            const lt=(now-grab.lockedAt)/220;
-            if(lt<1) {
-              moving=true;
-              ring(q.x,q.y,23+26*lt,'rgba(255,235,168,'+(0.85*(1-lt))+')',3*(1-lt)+1);
+          if(polish && !reduced.matches) {
+            if(grab.lockedAt) {
+              const lt=(now-grab.lockedAt)/220;
+              if(lt<1) {
+                moving=true;
+                ring(q.x,q.y,23+28*lt,'rgba(255,235,168,'+(0.85*(1-lt))+')',3*(1-lt)+1);
+              }
+            }
+            const limit=Math.max(1,Math.min(155,chain.length*4));
+            const ten=Math.min(1,Math.hypot(grab.dx,grab.dy)/limit);
+            if(ten>.06 && chain.length>=3) {
+              // Delicate magnetic field arcs connecting the pulled bead to its neighbors.
+              const prev=chain[(grab.slot-1+chain.length)%chain.length];
+              const next=chain[(grab.slot+1)%chain.length];
+              const arcHue=170-ten*135;
+              c.save();c.strokeStyle='hsl('+arcHue+' 100% 80% / '+(0.28+ten*0.48)+')';
+              c.lineWidth=1.6+ten*1.8;
+              for(const nb of [prev,next]) {
+                const mx=(q.x+nb.x)*.5, my=(q.y+nb.y)*.5;
+                const nx=-(nb.y-q.y)*.18*ten, ny=(nb.x-q.x)*.18*ten;
+                c.beginPath();c.moveTo(q.x,q.y);c.quadraticCurveTo(mx+nx,my+ny,nb.x,nb.y);c.stroke();
+                c.beginPath();c.moveTo(q.x,q.y);c.quadraticCurveTo(mx-nx,my-ny,nb.x,nb.y);c.stroke();
+              }
+              c.restore();
             }
           }
         }
@@ -540,10 +559,16 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
         }
         // Draw attached beads last, including when the path doubles back.
         const ordered=chain.length ? beads.filter(b=>b.slot===undefined).concat(chain) : beads;
+        const cwAge=polish && closed && closeWave && !reduced.matches ? (now-closeWave)/380 : 2;
+        if(cwAge<1) moving=true;
         for(const b of ordered) {
           if(chain.length && b.slot===undefined) c.globalAlpha=.68;
           if(mode==='chain' && b.slot!==undefined) {
             let glow='#adfff1', gw=3;
+            if(cwAge<1) {
+              const phase=Math.abs(((b.slot/Math.max(1,chain.length))-cwAge+1)%1);
+              if(phase<.16) {glow='#ffffff';gw=4.8;}
+            }
             if(polish && rebound && !reduced.matches) {
               const gap=Math.abs(b.slot-rebound.slot);
               const dist=Math.min(gap,chain.length-gap);
@@ -556,6 +581,12 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
           g.addColorStop(0,'white');g.addColorStop(.24,'hsl('+b.hue+' 70% 78%)');
           g.addColorStop(.59,'hsl('+b.hue+' 47% 41%)');g.addColorStop(.82,'#101828');g.addColorStop(1,'#ccf1ff');
           disk(b.x,b.y+4,15,'#0005');disk(b.x,b.y,15,g);
+          if(polish) {
+            // Sharp metallic specular pinpoint + subtle bottom rim reflection.
+            disk(b.x-5,b.y-6,3.2,'#ffffffdd');
+            c.beginPath();c.arc(b.x,b.y,12,.35,1.45);
+            c.strokeStyle='#b8f3ff55';c.lineWidth=1.8;c.stroke();
+          }
           c.globalAlpha=1;
         }
         return !!finger || !!rebound || moving;
@@ -737,7 +768,7 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
       const size=Math.max(.65,Math.min(1.45,Math.abs(area2)/(2*128*128)));
       cells.push({path,corners,cx:cx/4,cy:cy/4,size,phase:0,shade:random()});
     }
-    const visited=new Set();
+    const visited=new Set(), mist=[];
     let scoring=null, lastSettle=-Infinity;
     function makeShards(cell,x,y,v) {
       const shards=[];
@@ -767,7 +798,15 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
       } else {
         const breaking=cell.phase===1;
         cell.broke=breaking;cell.phase=2;waves.push({x,y,at:cell.at,strength:breaking?1:.65});
-        if(breaking && polish) cell.shards=makeShards(cell,x,y,v);
+        if(breaking && polish) {
+          cell.shards=makeShards(cell,x,y,v);
+          if(!reduced.matches) {
+            for(let m=0;m<9;m++) {
+              const a=random()*6.28, sp=45+random()*95;
+              mist.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-25,at:cell.at,r:1.6+random()*2.4});
+            }
+          }
+        }
         if(breaking || cell.at-last>70) {
           const nearby=!breaking && polish && cells.some(q=>q.phase<2 && Math.hypot(q.cx-x,q.cy-y)<180);
           cue(breaking?'thaw':'water',x,v,polish?cell.size:undefined,nearby?1:0);
@@ -800,8 +839,24 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
           }
         }
         wash('#388eae','#10365c');
-        for(let i=0;i<62;i++) ring((i*347)%640,(i*197)%640,2+i%7,'#b4faff55',1.5);
-        let moving=false;
+        if(polish) {
+          // Soft underwater caustic light ribbons revealed as ice breaks away.
+          const phase=reduced.matches?0:now*.0009;
+          c.save();c.strokeStyle='rgba(202,252,255,.11)';c.lineWidth=18;c.lineCap='round';
+          for(let k=0;k<6;k++) {
+            const y0=65+k*105;
+            c.beginPath();
+            c.moveTo(-20,y0+Math.sin(phase+k)*18);
+            c.bezierCurveTo(210,y0-28*Math.cos(phase*1.1+k),430,y0+28*Math.sin(phase*.9+k),660,y0+Math.cos(phase+k)*16);
+            c.stroke();
+          }
+          c.restore();
+        }
+        for(let i=0;i<62;i++) {
+          const drift=polish && !reduced.matches ? ((now*.012*(1+i%3))%640) : 0;
+          ring((i*347)%640,((i*197)-drift+6400)%640,2+i%7,'#b4faff55',1.5);
+        }
+        let moving=polish && !reduced.matches && cells.some(q=>q.phase===2);
         for(const q of cells) {
           if(q.phase===2) {
             if(polish && q.shards && q.broke && !reduced.matches) {
@@ -873,12 +928,18 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
               const st=(now-q.at)/160;
               ring(q.x,q.y,8+st*30,'rgba(255,255,255,'+(.7*(1-st))+')',2.5*(1-st)+.5);
             }
+            const jitter=polish && scoring===q && !reduced.matches ? Math.sin(now*.09)*1.6*t : 0;
             c.beginPath();
             q.corners.forEach(([x,y],i)=>{
               const dx=(x-q.x)*t,dy=(y-q.y)*t;
-              c.moveTo(q.x,q.y);c.lineTo(q.x+dx*.36+7,q.y+dy*.4);
+              c.moveTo(q.x+jitter,q.y-jitter*.6);c.lineTo(q.x+dx*.36+7+jitter,q.y+dy*.4);
               c.lineTo(q.x+dx*.65,q.y+dy*.63-6);c.lineTo(q.x+dx,q.y+dy);
               c.moveTo(q.x+dx*.36+7,q.y+dy*.4);c.lineTo(q.x+dx*.42+18,q.y+dy*.62);
+              if(polish && t>.45) {
+                const bt=(t-.45)/.55;
+                c.moveTo(q.x+dx*.65,q.y+dy*.63-6);
+                c.lineTo(q.x+dx*.65+(i%2?14:-14)*bt,q.y+dy*.63+(i%2?-11:12)*bt);
+              }
             });
             c.strokeStyle='#206086';c.lineWidth=6;c.stroke();c.strokeStyle='white';c.lineWidth=2.6;c.stroke();
             if(polish && scoring===q && !reduced.matches && t>.2 && t<1) {
@@ -888,6 +949,12 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
             }
           }
           c.restore();
+        }
+        while(mist.length && now-mist[0].at>340) mist.shift();
+        if(polish && !reduced.matches) for(const m of mist) {
+          const mt=(now-m.at)/340;
+          moving=true;
+          disk(m.x+m.vx*mt*.35,m.y+m.vy*mt*.35+42*mt*mt,m.r*(1-mt*.6),'rgba(240,254,255,'+(.85*(1-mt))+')');
         }
         while(waves.length && now-waves[0].at>840) waves.shift();
         for(const w of waves) {
