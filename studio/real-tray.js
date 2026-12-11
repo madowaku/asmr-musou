@@ -31,20 +31,38 @@
   let crushing=false, lastCrush=-Infinity, hinted=false;
   const cache = new Map();
   const mixButtons=tray.querySelectorAll('[data-mix]');
+  const polishRow=byId('tray-polish'), polishButtons=tray.querySelectorAll('[data-polish]');
   const available=!!window.FracturePCM && new URLSearchParams(location.search).get('sound')!=='A';
   const detail=available;
-  let adaptive=available, lastLanding=-Infinity, release=null, lastMove=0, velocity=0;
+  let adaptive=available, polished=true, lastLanding=-Infinity, release=null, lastMove=0, velocity=0;
   function selectMix(next) {
     adaptive=next;
     release=null;
     mixButtons.forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mix==='touch')===adaptive)));
+  }
+  function selectPolish(next) {
+    polished=next;
+    polishButtons.forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.polish==='polished')===polished)));
+    toy?.setPolish?.(polished);
+    draw();
+  }
+  function syncAudioRows() {
+    const hasPolish=kind==='ice' || kind==='magnet';
+    if (polishRow) polishRow.hidden=!hasPolish;
+    byId('tray-audio').style.display=(!available || hasPolish)?'none':'';
   }
   if (!available) byId('tray-audio').style.display='none';
   mixButtons.forEach(b=>{
     if (en) b.textContent=b.dataset.mix==='detail'?'Snow & shell':'Follow touch';
     b.onclick=()=>selectMix(b.dataset.mix==='touch');
   });
+  if (en && polishRow) polishRow.setAttribute('aria-label','Feel comparison');
+  polishButtons.forEach(b=>{
+    if (en) b.textContent=b.dataset.polish==='current'?'Current (52f836b)':'Polished';
+    b.onclick=()=>selectPolish(b.dataset.polish==='polished');
+  });
   selectMix(detail);
+  selectPolish(true);
   // The same finger can revisit an exposed centre without breaking another cell.
   let core=null, gather=null, cake=null, candies=[];
   const hint=(ja,english)=>{byId('real-hint').textContent=label(ja,english);};
@@ -52,7 +70,7 @@
     const current=pieces;
     const play=()=>{
       if(tray.open && current===pieces && !document.hidden)
-        LAB.combat.sfx('tray_after',{action,x:x*720/640,amount,hue,sweep,adaptive,volume:Number(byId('volume').value)/100});
+        LAB.combat.sfx('tray_after',{action,x:x*720/640,amount,hue,sweep,adaptive,polished,volume:Number(byId('volume').value)/100});
     };
     if(LAB.audio.context?.state==='running') play();
     else LAB.audio.unlock().then(ok=>{if(ok) play();});
@@ -220,7 +238,8 @@
     pointer = null; release=null;
     pieces = [];
     lastLanding=-Infinity;
-    toy=['ice','sand','wrap','balloon','layers','honey','magnet'].includes(kind)?window.makeTrayToy(kind,ctx,cue,hint,reduced,loopHint):null;
+    toy=['ice','sand','wrap','balloon','layers','honey','magnet'].includes(kind)?window.makeTrayToy(kind,ctx,cue,hint,reduced,loopHint,polished):null;
+    syncAudioRows();
     tray.querySelectorAll('[data-real]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.real===kind)));
     byId('real-hint').textContent=art[kind].hint;
     if(toy) {

@@ -16,6 +16,7 @@
     if (c !== bound) {
       bound = c;
       balloonNext=0;
+      iceThawNext=0; iceThawBurst=0; iceFissureLast=0; iceFissureBurst=0;
       lastTray = -Infinity;
       bus = c.createGain();
       bus.gain.value = 0.56;
@@ -134,6 +135,7 @@
     144: ['soap_crumble',     .29, 587.33, .24,  .94]  // green
   };
   let balloonNext=0;
+  let iceThawNext=0, iceThawBurst=0, iceFissureLast=0, iceFissureBurst=0;
   let lastTray = -Infinity, take = 0;
   function texture(c, name, time, x, gain, speed, index=take, volume=scaleGain()) {
     const pcm = L.audio.materialTake?.('synth_' + name, index);
@@ -193,20 +195,70 @@
             play('beadslime_plink',0,.42,1.18-.34*h);
             [523,659,784].forEach((hz,i)=>tone(c,t+i*.046,.23,hz*1.04,hz,.034,x,'sine',.003,at.volume,.014));
             break;
+          case 'loopLock': {
+            play('beadslime_plink',0,.28,1.16);
+            play('soap_clack',.004,.22,1.18);
+            tone(c,t,.062,840,1120,.028,x,'sine',.002,at.volume,.018);
+            break;
+          }
+          case 'loopStretch': {
+            const pullDir=at.sweep<0?-1:1;
+            const rate=(pullDir>0?.94:.86)+.42*h;
+            play('beadslime_plink',0,.21+.09*h,rate);
+            play('bari_micro',.004,.11+.06*h,1.08+.26*h);
+            tone(c,t,.038,520+440*h,490+460*h,.016+.01*h,x,'sine',.002,at.volume,.014);
+            break;
+          }
           case 'loopSpring': {
-            const hz=392+196*h;
-            play('beadslime_plink',0,.33,1.05+.2*h);
-            tone(c,t,.24,hz*1.48,hz,.038,x,'sine',.002,at.volume,.016);
-            tone(c,t+.083,.19,hz*1.34,hz*1.5,.021,x,'sine',.004,at.volume,.012);
+            if(!at.polished) {
+              const hz=392+196*h;
+              play('beadslime_plink',0,.33,1.05+.2*h);
+              tone(c,t,.24,hz*1.48,hz,.038,x,'sine',.002,at.volume,.016);
+              tone(c,t+.083,.19,hz*1.34,hz*1.5,.021,x,'sine',.004,at.volume,.012);
+              break;
+            }
+            const hz=370+230*h;
+            const ripples=Math.min(7,Math.max(3,Math.round(3+h*4)));
+            play('beadslime_plink',0,.31+.08*h,1.02+.26*h);
+            play('soap_clack',.004,.20+.07*h,1.04+.18*h);
+            tone(c,t,.22,hz*1.46,hz,.034+.012*h,x,'sine',.002,at.volume,.016);
+            for(let i=1;i<=ripples;i++) {
+              const dt=.026*i+.0055*i*i;
+              const decay=Math.exp(-i*.34);
+              const px=x+(i%2?1:-1)*i*34;
+              const rRate=1.18+.18*h-i*.05;
+              texture(c,i%2?'beadslime_plink':'grain_beadslime',t+dt,px,(.24+.08*h)*decay,rRate,take+i,at.volume);
+              tone(c,t+dt,.075,hz*(1.12+i*.06),hz*(1.05+i*.04),.016*decay,px,'sine',.002,at.volume,.014);
+            }
+            // Delicate magnetic re-seating ticks as the loop settles back to rest.
+            const settleAt=.17+ripples*.028;
+            texture(c,'bari_micro',t+settleAt,x-28,.12*(.6+.4*h),1.24,take+9,at.volume);
+            texture(c,'soap_clack',t+settleAt+.042,x+24,.10*(.6+.4*h),1.31,take+10,at.volume);
             break;
           }
           case 'loopRoll':
-            play('beadslime_plink',0,.26,.86+.25*h);play('soap_clack',.013,.16,.92);break;
+            if(!at.polished) {
+              play('beadslime_plink',0,.26,.86+.25*h);play('soap_clack',.013,.16,.92);break;
+            }
+            play('beadslime_plink',0,.17+.13*h,.82+.32*h+(take%4)*.025);
+            play('soap_clack',.010,.11+.09*h,.88+.24*h);
+            if(h>.45) tone(c,t+.004,.032,1260+320*h,1120+260*h,.011*h,x,'sine',.002,at.volume,.01);
+            break;
           case 'unlinkBeads': {
             const n=Math.min(9,2+Math.ceil(at.amount*18));
+            const scale=at.polished?.86:1;
             for(let i=0;i<n;i++) texture(c,'grain_beadslime',t+.011*i+.002*i*i,
-              x+(i%2?1:-1)*i*29,.43/(1+i*.16),1.23-.055*i,take+i,at.volume);
-            play('soap_crumble',.017,.33,.93);break;
+              x+(i%2?1:-1)*i*29,(.43*scale)/(1+i*.16),1.23-.055*i,take+i,at.volume);
+            play('soap_crumble',.017,.33*scale,.93);
+            if(at.polished) tone(c,t,.055,1480,1040,.018,x,'sine',.002,at.volume,.022);
+            break;
+          }
+          case 'beadSettle': {
+            const s=.35+.65*h;
+            play('beadslime_plink',0,.15*s,1.02+.34*h+(take%3)*.04);
+            play('soap_clack',.004,.11*s,1.12+.24*h);
+            tone(c,t,.036,1620+420*h,1460+320*h,.011*s,x,'sine',.001,at.volume,.012);
+            break;
           }
           case 'repelBeads':
             play('bari_air',0,.12+.14*h,.73+.46*h);
@@ -241,14 +293,82 @@
             tone(c,start+.009,duration,hz*bend,hz,.096,x,'sine',.003,volume,.029);
             break;
           }
-          case 'fissure':
-            play('kohaku_crust',0,.39,1.18+.2*h);play('bari_shell',.024,.33,1.24);
-            play('chalk_snap',.062,.17,1.08);break;
-          case 'thaw':
-            play('kohaku_cut',0,.53,.78);play('bari_shell',.022,.36,.8);
-            play('bari_air',.084,.29,.9);play('sponge_drip',.13,.34,.91);break;
-          case 'water':
-            play('sponge_drip',0,.46,.74+.28*h);play('bari_air',.025,.26,1.08);break;
+          case 'fissure': {
+            if(!at.polished) {
+              play('kohaku_crust',0,.39,1.18+.2*h);play('bari_shell',.024,.33,1.24);
+              play('chalk_snap',.062,.17,1.08);break;
+            }
+            const size=at.hue||1;
+            const sizePitch=1.14-.14*size;
+            if(t-iceFissureLast<.095) iceFissureBurst=Math.min(6,iceFissureBurst+1);
+            else iceFissureBurst=0;
+            iceFissureLast=t;
+            const damp=1/Math.sqrt(1+.24*iceFissureBurst);
+            const jitter=((take%5)-2)*.024;
+            const rate=(1.12+.24*h)*sizePitch+jitter;
+            play('kohaku_crust',0,.44*damp,rate);
+            play('bari_shell',.018-.006*h,.36*damp,1.18*sizePitch+.14*h+jitter);
+            play('chalk_snap',.052-.016*h,.19*damp,1.05*sizePitch+.12*h);
+            // Crisp thin-ice crystalline harmonic ping.
+            const ping=(2650+750*h)*sizePitch*(1+jitter);
+            tone(c,t,.046,ping*1.04,ping*.94,.028*damp,x,'sine',.001,at.volume,.018);
+            tone(c,t+.006,.038,ping*1.41,ping*1.32,.014*damp,x,'triangle',.001,at.volume,.016);
+            if(h<.5) play('bari_micro',.032,.16*damp,1.26*sizePitch);
+            break;
+          }
+          case 'iceCreak': {
+            const size=at.hue||1, sizePitch=1.12-.12*size;
+            play('bari_micro',0,(.18+.12*h),(.96+.36*h)*sizePitch);
+            play('bari_shell',.012,(.16+.11*h),(1.22+.24*h)*sizePitch);
+            const hz=(2300+1150*h)*sizePitch;
+            tone(c,t,.032,hz,hz*1.08,.018+.013*h,x,'sine',.001,at.volume,.015);
+            break;
+          }
+          case 'thaw': {
+            if(!at.polished) {
+              play('kohaku_cut',0,.53,.78);play('bari_shell',.022,.36,.8);
+              play('bari_air',.084,.29,.9);play('sponge_drip',.13,.34,.91);break;
+            }
+            const size=at.hue||1, sizePitch=1.15-.15*size;
+            const inBurst=t<iceThawNext+.12;
+            iceThawBurst=inBurst?Math.min(7,iceThawBurst+1):0;
+            // Micro-stagger rapid swipes so each broken sheet stays distinct and ear-friendly.
+            const start=Math.min(t+.082,Math.max(t,iceThawNext));
+            iceThawNext=start+.026;
+            const damp=1/Math.sqrt(1+.30*iceThawBurst);
+            const climb=1+Math.min(4,iceThawBurst)*.032+((take%3)-1)*.02;
+            const baseRate=(.76+.18*h)*sizePitch*climb;
+            const volume=at.volume;
+            texture(c,'kohaku_cut',start,x,.62*damp,baseRate,take,volume);
+            texture(c,'bari_shell',start+.016,x,.43*damp,baseRate*1.06,take+1,volume);
+            // Bright thin-ice shatter overtones.
+            const glassHz=(2150+650*h)*sizePitch*climb;
+            tone(c,start,.068,glassHz*1.06,glassHz*.92,.031*damp,x,'sine',.001,volume,.022);
+            tone(c,start+.011,.054,glassHz*1.48,glassHz*1.36,.017*damp,x+28,'sine',.001,volume,.02);
+            // Water cavity & splash timed with shards breaking through.
+            texture(c,'bari_air',start+.072,x,.33*damp,.88+.12*h,take,volume);
+            texture(c,'sponge_drip',start+.108,x,.40*damp,(.86+.16*h)*sizePitch,take+2,volume);
+            break;
+          }
+          case 'iceSettle': {
+            const size=at.hue||1, sizePitch=1.12-.12*size;
+            play('bari_micro',0,.20,1.22*sizePitch);
+            play('sponge_drip',.022,.23,.96+.16*h);
+            const tinkle=(3100+450*h)*sizePitch;
+            tone(c,t,.048,tinkle,tinkle*.96,.018,x,'sine',.001,at.volume,.02);
+            tone(c,t+.018,.042,tinkle*1.32,tinkle*1.28,.012,x-24,'sine',.001,at.volume,.018);
+            break;
+          }
+          case 'water': {
+            if(!at.polished) {
+              play('sponge_drip',0,.46,.74+.28*h);play('bari_air',.025,.26,1.08);break;
+            }
+            play('sponge_drip',0,.49,.76+.28*h+((take%3)-1)*.03);
+            play('bari_air',.022,.28,1.02+.12*h);
+            tone(c,t+.008,.075,380+110*h,610+160*h,.021,x,'sine',.004,at.volume,.055);
+            if(at.sweep>0) tone(c,t+.014,.044,3250,3120,.011,x,'sine',.002,at.volume,.02);
+            break;
+          }
           case 'collapse':
             for(let i=0;i<5;i++) {
               texture(c,'grain_sand',t+i*.046,x+(i-2)*35,.62+.21*h,1.06-.08*i,take+i,at.volume);
