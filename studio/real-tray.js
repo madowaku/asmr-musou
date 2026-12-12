@@ -6,8 +6,9 @@
   const label = (ja, english) => en ? english : ja;
   let toy=null;
   const art = {
-    layers: {hint:label('左右どちらからでも、一枚ずつ剥がそう','Swipe either way to peel one layer.')},
-    honey: {hint:label('ゆっくり押し込んで、蜜をしぼろう','Press and hold to squeeze out honey.')},
+    layers: {hint:label('端からつまんで剥がそう。速く引くとちぎれて丸まるよ','Pinch an edge to peel. Pull fast to tear curled wax flakes.')},
+    honey: {hint:label('ゆっくり押すと蜜がにじみ、速くなぞると一気に潰れるよ','Press slowly to ooze honey, or swipe fast to burst across rooms.')},
+    velcro: {hint:label('端からゆっくり剥がすと繊維音、速く引くとバリバリ。押して貼り直す','Peel slowly for fine fiber snaps, rip fast to roar. Press to re-stick.')},
     magnet: {hint:label('粒を集めて、好きな場所で指を離そう','Gather beads and release them anywhere.')},
     balloon: {hint:label('色で音色、大きさで高さが変わるよ','Pop balloons. Color sets the tone, size sets the pitch.')},
     ice: {hint:label('指でなぞって薄氷にひびを入れる','Trace a path to crack the ice.')},
@@ -18,7 +19,7 @@
     wax: { bounds: [78,67,1194,1213], hint: label('ロウを同じ場所で2回押すと割れます','Press a spot twice to snap the wax.') }
   };
   if (en) {
-    for(const [id,name] of Object.entries({ice:'Ice',sand:'Sand',wrap:'Bubbles',balloon:'Balloons',layers:'Wax layers',honey:'Honey',magnet:'Beads'}))
+    for(const [id,name] of Object.entries({ice:'Ice',sand:'Sand',wrap:'Bubbles',balloon:'Balloons',layers:'Wax layers',honey:'Honey',velcro:'Velcro',magnet:'Beads'}))
       tray.querySelector('[data-real='+id+']').textContent=name;
     byId('real-open').textContent = 'Touch realistic materials';
     tray.querySelector('[data-real=kohaku]').textContent='Candy';
@@ -32,24 +33,52 @@
   const cache = new Map();
   const mixButtons=tray.querySelectorAll('[data-mix]');
   const polishRow=byId('tray-polish'), polishButtons=tray.querySelectorAll('[data-polish]');
+  const speakerButton=tray.querySelector('[data-polish=speaker]');
   const available=!!window.FracturePCM && new URLSearchParams(location.search).get('sound')!=='A';
   const detail=available;
-  let adaptive=available, polished=true, lastLanding=-Infinity, release=null, lastMove=0, velocity=0;
+  let adaptive=available, polishMode='polished', polished=true, lastLanding=-Infinity, release=null, lastMove=0, velocity=0;
   function selectMix(next) {
     adaptive=next;
     release=null;
     mixButtons.forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mix==='touch')===adaptive)));
   }
-  function selectPolish(next) {
-    polished=next;
-    polishButtons.forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.polish==='polished')===polished)));
+  function updatePolishLabels() {
+    const cur=tray.querySelector('[data-polish=current]');
+    const pol=tray.querySelector('[data-polish=polished]');
+    if (speakerButton) {
+      speakerButton.hidden=kind!=='magnet';
+      if (en) speakerButton.textContent='Phone speaker';
+    }
+    if (kind==='magnet') {
+      if (cur) cur.textContent=label('現行版 (52f836b)','Current');
+      if (pol) pol.textContent=label('繊細 (イヤホン)','Delicate');
+    } else if (kind==='velcro') {
+      if (cur) cur.textContent=label('簡易音 (比較用)','Basic synth');
+      if (pol) pol.textContent=label('実録ブラッシュアップ','Real CC0 foley');
+    } else {
+      if (cur) cur.textContent=label('現行版 (52f836b)','Current (52f836b)');
+      if (pol) pol.textContent=label('ブラッシュアップ版','Polished');
+    }
+    const active=(kind!=='magnet' && polishMode==='speaker')?'polished':polishMode;
+    polishButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.polish===active)));
+  }
+  function selectPolish(mode) {
+    polishMode=mode==='current' || mode==='speaker' ? mode : 'polished';
+    polished=polishMode!=='current';
+    updatePolishLabels();
     toy?.setPolish?.(polished);
+    if (kind==='layers') {
+      byId('real-hint').textContent=polished?art.layers.hint:label('左右どちらからでも、一枚ずつ剥がそう','Swipe either way to peel one layer.');
+    } else if (kind==='honey') {
+      byId('real-hint').textContent=polished?art.honey.hint:label('ゆっくり押し込んで、蜜をしぼろう','Press and hold to squeeze out honey.');
+    }
     draw();
   }
   function syncAudioRows() {
-    const hasPolish=kind==='ice' || kind==='magnet';
+    const hasPolish=['ice','magnet','layers','honey','velcro'].includes(kind);
     if (polishRow) polishRow.hidden=!hasPolish;
     byId('tray-audio').style.display=(!available || hasPolish)?'none':'';
+    updatePolishLabels();
   }
   if (!available) byId('tray-audio').style.display='none';
   mixButtons.forEach(b=>{
@@ -58,11 +87,10 @@
   });
   if (en && polishRow) polishRow.setAttribute('aria-label','Feel comparison');
   polishButtons.forEach(b=>{
-    if (en) b.textContent=b.dataset.polish==='current'?'Current (52f836b)':'Polished';
-    b.onclick=()=>selectPolish(b.dataset.polish==='polished');
+    b.onclick=()=>selectPolish(b.dataset.polish);
   });
   selectMix(detail);
-  selectPolish(true);
+  selectPolish('polished');
   // The same finger can revisit an exposed centre without breaking another cell.
   let core=null, gather=null, cake=null, candies=[];
   const hint=(ja,english)=>{byId('real-hint').textContent=label(ja,english);};
@@ -70,7 +98,7 @@
     const current=pieces;
     const play=()=>{
       if(tray.open && current===pieces && !document.hidden)
-        LAB.combat.sfx('tray_after',{action,x:x*720/640,amount,hue,sweep,adaptive,polished,volume:Number(byId('volume').value)/100});
+        LAB.combat.sfx('tray_after',{action,x:x*720/640,amount,hue,sweep,adaptive,polished,speaker:kind==='magnet'&&polishMode==='speaker',volume:Number(byId('volume').value)/100});
     };
     if(LAB.audio.context?.state==='running') play();
     else LAB.audio.unlock().then(ok=>{if(ok) play();});
@@ -203,6 +231,7 @@
   const magnetHints={
     gather:art.magnet.hint,
     chain:label('始点に戻って離すと輪に、途中で離すとジャラッ','Return to the start to make a loop, or lift to scatter.'),
+    craft:label('なぞって幾何学模様に吸着・短ドラッグで列ごと合体・端を長押し引きかタップで1粒ずつ外す','Trace geometric patterns, short-drag to snap pieces, or tap / hold-pull an edge to pop beads one by one.'),
     repel:label('タップで弾く。素早くなぞると強く反発','Tap to repel. Swipe faster for a stronger push.')
   };
   function loopHint(closed) {
@@ -220,7 +249,7 @@
   }
   if(en) byId('magnet-tools').setAttribute('aria-label','Magnet play');
   tray.querySelectorAll('[data-magnet]').forEach(b=>{
-    if(en) b.textContent={gather:'Gather',chain:'Chain',repel:'Repel'}[b.dataset.magnet];
+    if(en) b.textContent={gather:'Gather',chain:'Chain',craft:'Pattern',repel:'Repel'}[b.dataset.magnet];
     b.onclick=()=>{if(kind==='magnet' && pointer===null && magnetMode!==b.dataset.magnet) setMagnetMode(b.dataset.magnet);};
   });
   function reset(next) {
@@ -238,10 +267,12 @@
     pointer = null; release=null;
     pieces = [];
     lastLanding=-Infinity;
-    toy=['ice','sand','wrap','balloon','layers','honey','magnet'].includes(kind)?window.makeTrayToy(kind,ctx,cue,hint,reduced,loopHint,polished):null;
+    toy=['ice','sand','wrap','balloon','layers','honey','velcro','magnet'].includes(kind)?window.makeTrayToy(kind,ctx,cue,hint,reduced,loopHint,polished):null;
     syncAudioRows();
     tray.querySelectorAll('[data-real]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.real===kind)));
-    byId('real-hint').textContent=art[kind].hint;
+    byId('real-hint').textContent=!polished&&kind==='layers'?label('左右どちらからでも、一枚ずつ剥がそう','Swipe either way to peel one layer.')
+      :!polished&&kind==='honey'?label('ゆっくり押し込んで、蜜をしぼろう','Press and hold to squeeze out honey.')
+      :art[kind].hint;
     if(toy) {
       image=null;
       if(kind==='magnet') {setMagnetMode(magnetMode);return;}
@@ -567,6 +598,20 @@
   byId('real-close').onclick=()=>tray.close();
   tray.onclose=()=>{toy?.up(true);cancelAnimationFrame(frame);pointer=null;core=gather=release=null;};
   tray.querySelectorAll('[data-real]').forEach(btn=>btn.onclick=()=>reset(btn.dataset.real));
+  const autoTray=new URLSearchParams(location.search).get('tray');
+  if(autoTray) {
+    const startKind=art[autoTray]?autoTray:'soap';
+    const openWhenReady=()=>{
+      if(!byId('loading')?.hidden) return false;
+      if(!tray.open){tray.showModal();reset(startKind);}
+      return true;
+    };
+    if(!openWhenReady()) {
+      const obs=new MutationObserver(()=>{if(openWhenReady()) obs.disconnect();});
+      if(byId('loading')) obs.observe(byId('loading'),{attributes:true,attributeFilter:['hidden']});
+      window.addEventListener('load',()=>{if(openWhenReady()) obs.disconnect();},{once:true});
+    }
+  }
   // Downsampled alpha from each cropped WebP keeps transparent margins silent, including offline.
   const masks = {"soap": ["7ffffffe", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "7ffffffe"], "wax": ["00018000", "00038000", "0007c000", "001ffc00", "007fff00", "01ffff80", "03ffffc0", "07fffff0", "0ffffff8", "1ffffff8", "3ffffffc", "3ffffffc", "7ffffffe", "7fffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "ffffffff", "fffffffe", "7ffffffe", "7ffffffc", "3ffffffc", "1ffffff8", "0ffffff0", "07ffffe0", "03ffffc0", "00ffff00", "001ff800"]};
   function insideArt(material,x,y) {

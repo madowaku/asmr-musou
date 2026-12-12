@@ -32,6 +32,9 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
   if(kind==='layers') {
     const hues=[345,32,51,161,204,267];
     let index=0, offset=0, origin=null, sign=1, step=0, flip=null;
+    // Polished 2D directional peel + mid-peel tearing + curling wax flakes state
+    let pState=null, dragStart=null, lastPos=null, lastV=0, pStep=0;
+    const flakes=[];
     const surface=new Path2D();
     surface.roundRect(74,65,492,470,87);
     // Cache the lower layers while the finger rolls back the top sheet.
@@ -64,37 +67,123 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
       c.beginPath();c.arc(320,300,157,0,Math.PI*2);c.lineWidth=4;c.strokeStyle='#ffffff55';c.stroke();
       c.beginPath();c.arc(320,300,21,0,Math.PI*2);c.fillStyle='#fff5c687';c.fill();c.restore();
     }
+    function initDir(p) {
+      const dLeft=p.x-74, dRight=566-p.x, dTop=p.y-65, dBot=535-p.y;
+      const m=Math.min(dLeft,dRight,dTop,dBot);
+      if(m===dLeft) return {ux:1,uy:0,ax:74,ay:p.y,maxD:492};
+      if(m===dRight) return {ux:-1,uy:0,ax:566,ay:p.y,maxD:492};
+      if(m===dTop) return {ux:0,uy:1,ax:p.x,ay:65,maxD:470};
+      return {ux:0,uy:-1,ax:p.x,ay:535,maxD:470};
+    }
+    function spawnFlake(cx,cy,ux,uy,w,len,full) {
+      const h=hues[index%hues.length];
+      flakes.push({
+        x:cx,y:cy,ux,uy,w,len,hue:h,at:performance.now(),
+        vx:ux*(full?240:145)+(-uy)*(random()-.5)*110,
+        vy:uy*(full?200:115)+(full?60:-35),
+        spin:(random()-.5)*4.5,full
+      });
+    }
     return {
+      setPolish(next) {
+        polish=!!next;
+        pState=dragStart=lastPos=null;offset=step=pStep=0;flip=null;flakes.length=0;
+      },
       down(p) {
         if(flip || p.y<50 || p.y>575) return;
-        origin=p.x-sign*offset;
-        if(!offset) sign=p.x>320?-1:1;
+        if(!polish) {
+          origin=p.x-sign*offset;
+          if(!offset) sign=p.x>320?-1:1;
+          return;
+        }
+        if(!pState) {
+          const d=initDir(p);
+          pState={...d,baseUx:d.ux,baseUy:d.uy,dist:0,torn:false,tearJitter:0};
+          pStep=0;
+        }
+        dragStart={x:p.x,y:p.y,dist:pState.dist};
+        lastPos={x:p.x,y:p.y};lastV=0;
       },
       move(a,b,v) {
-        if(origin===null || flip) return;
-        if(!offset && Math.abs(b.x-origin)>8) sign=Math.sign(b.x-origin);
-        offset=Math.min(492,Math.max(offset,sign*(b.x-origin)));
-        const next=Math.floor(offset/32);
-        if(next>step) {
-          step=next;
-          if(performance.now()-last>41) {cue('peel',320+sign*(offset-246),v);last=performance.now();}
+        if(!polish) {
+          if(origin===null || flip) return;
+          if(!offset && Math.abs(b.x-origin)>8) sign=Math.sign(b.x-origin);
+          offset=Math.min(492,Math.max(offset,sign*(b.x-origin)));
+          const next=Math.floor(offset/32);
+          if(next>step) {
+            step=next;
+            if(performance.now()-last>41) {cue('peel',320+sign*(offset-246),v);last=performance.now();}
+          }
+          if(offset>=418) {
+            cue('lift',320+sign*210,index/5);
+            flip={time:performance.now(),from:offset};origin=null;
+          }
+          return;
         }
-        if(offset>=418) {
-          cue('lift',320+sign*210,index/5);
-          flip={time:performance.now(),from:offset};origin=null;
+        if(!pState || !dragStart || flip) return;
+        const ddx=b.x-dragStart.x, ddy=b.y-dragStart.y;
+        const moveLen=Math.hypot(ddx,ddy);
+        if(pState.dist<6 && moveLen>10) {
+          // Allow steering up to +-28 deg from initial inward edge direction
+          const ang=Math.atan2(ddy,ddx), baseAng=Math.atan2(pState.baseUy,pState.baseUx);
+          let diff=Math.atan2(Math.sin(ang-baseAng),Math.cos(ang-baseAng));
+          diff=Math.max(-.48,Math.min(.48,diff));
+          const a2=baseAng+diff;
+          pState.ux=Math.cos(a2);pState.uy=Math.sin(a2);
         }
+        const proj=ddx*pState.ux+ddy*pState.uy;
+        const shear=Math.abs(-ddx*pState.uy+ddy*pState.ux);
+        const accel=v-lastV; lastV=v;
+        const nextDist=Math.min(pState.maxD,Math.max(pState.dist,dragStart.dist+proj));
+        const advance=nextDist-pState.dist;
+        pState.dist=nextDist;
+        const nextStep=Math.floor(pState.dist/22);
+        if(nextStep>pStep) {
+          pStep=nextStep;
+          const now=performance.now();
+          if(now-last>34) {
+            last=now;
+            cue('waxPeel',b.x,v,pState.dist/pState.maxD,advance);
+          }
+        }
+        // Mid-peel tear on fast yank or sharp sideways shear!
+        if(!pState.torn && pState.dist>105 && pState.dist<385 && ((v>.86 && accel>.24) || shear>62)) {
+          pState.torn=true;
+          pState.tearJitter=14;
+          const fx=pState.ax+pState.ux*pState.dist, fy=pState.ay+pState.uy*pState.dist;
+          const w=Math.min(76,16+Math.sqrt(pState.dist)*2.7);
+          if(!reduced.matches) spawnFlake(fx,fy,pState.ux,pState.uy,w,170,false);
+          cue('waxTear',b.x,v,pState.dist/pState.maxD);
+          dragStart={x:b.x,y:b.y,dist:pState.dist};
+          hint('ちぎれたよ！残りを指でなぞって剥がそう','Torn! Keep peeling the remaining piece.');
+        }
+        if(pState.dist>=415) {
+          const fx=pState.ax+pState.ux*pState.dist, fy=pState.ay+pState.uy*pState.dist;
+          if(!reduced.matches) spawnFlake(fx,fy,pState.ux,pState.uy,62,360,true);
+          cue('waxLift',b.x,v,index/5);
+          flip={time:performance.now(),from:pState.dist};dragStart=null;
+        }
+        lastPos=b;
       },
       up(cancel=false) {
-        if(origin!==null && offset && !cancel) hint('続きは同じ方向になぞって剥がす','Swipe the same way to finish peeling.');
-        origin=null;
+        if(!polish) {
+          if(origin!==null && offset && !cancel) hint('続きは同じ方向になぞって剥がす','Swipe the same way to finish peeling.');
+          origin=null;return;
+        }
+        if(dragStart && pState && pState.dist>8 && !flip && !cancel) {
+          hint('端や折り目をもう一度つかんで続けられるよ','Grab the curl again to finish peeling.');
+        }
+        dragStart=null;
       },
       draw(now) {
         if(flip) {
-          const t=reduced.matches?1:Math.min(1,(now-flip.time)/155);
-          offset=flip.from+(492-flip.from)*t;
+          const t=reduced.matches?1:Math.min(1,(now-flip.time)/165);
+          if(!polish) offset=flip.from+(492-flip.from)*t;
+          else if(pState) pState.dist=flip.from+(pState.maxD+30-flip.from)*t;
           if(t===1) {
-            index=(index+1)%hues.length;flip=null;offset=step=0;
-            hint('左右どちらからでも、一枚ずつ剥がそう','Swipe either way to peel one layer.');
+            index=(index+1)%hues.length;flip=null;offset=step=pStep=0;pState=null;
+            hint(polish?'端からつまんで剥がそう。速く引くとちぎれて丸まるよ':'左右どちらからでも、一枚ずつ剥がそう',
+                 polish?'Pinch an edge to peel. Pull fast to tear curled wax flakes.':'Swipe either way to peel one layer.');
           }
         }
         wash('#fff2e3','#dfc6b4');
@@ -106,92 +195,492 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
           cached=index;
         }
         c.drawImage(stack,0,0);
-        c.save();
-        if(sign<0) {c.translate(640,0);c.scale(-1,1);}
-        const edge=74+offset;
-        c.save();c.beginPath();c.rect(edge,0,640,640);c.clip();sheet(index,0,c);c.restore();
-        const w=Math.min(85,offset*.68,(492-offset)*.9);
-        if(w>1) {
-          c.save();c.clip(surface);
-          const fold=c.createLinearGradient(edge-w,0,edge+12,0);
-          fold.addColorStop(0,'#5b30252b');fold.addColorStop(.17,'#923a4e66');
-          fold.addColorStop(.19,'hsl('+hues[index]+' 75% 60%)');
-          fold.addColorStop(.66,'#fff4e1');fold.addColorStop(1,'hsl('+hues[index]+' 80% 68%)');
-          c.fillStyle=fold;c.fillRect(edge-w,65,w+12,470);c.restore();
+        if(!polish) {
+          c.save();
+          if(sign<0) {c.translate(640,0);c.scale(-1,1);}
+          const edge=74+offset;
+          c.save();c.beginPath();c.rect(edge,0,640,640);c.clip();sheet(index,0,c);c.restore();
+          const w=Math.min(85,offset*.68,(492-offset)*.9);
+          if(w>1) {
+            c.save();c.clip(surface);
+            const fold=c.createLinearGradient(edge-w,0,edge+12,0);
+            fold.addColorStop(0,'#5b30252b');fold.addColorStop(.17,'#923a4e66');
+            fold.addColorStop(.19,'hsl('+hues[index]+' 75% 60%)');
+            fold.addColorStop(.66,'#fff4e1');fold.addColorStop(1,'hsl('+hues[index]+' 80% 68%)');
+            c.fillStyle=fold;c.fillRect(edge-w,65,w+12,470);c.restore();
+          }
+          c.restore();return !!flip;
         }
-        c.restore();return !!flip;
+        let moving=!!flip;
+        if(!pState) {
+          sheet(index,0,c);
+        } else {
+          const {ux,uy,ax,ay,dist,torn}=pState;
+          const px=ax+ux*dist, py=ay+uy*dist, tx=-uy, ty=ux;
+          // Build half-plane polygon ahead of the peel line
+          const clipPoly=new Path2D();
+          const span=900;
+          if(torn) {
+            clipPoly.moveTo(px-tx*span,py-ty*span);
+            for(let s=-span;s<=span;s+=60) {
+              const jag=Math.sin(s*.11+index)*16+Math.cos(s*.23)*8;
+              clipPoly.lineTo(px+tx*s+ux*jag,py+ty*s+uy*jag);
+            }
+          } else {
+            clipPoly.moveTo(px-tx*span,py-ty*span);
+            clipPoly.lineTo(px+tx*span,py+ty*span);
+          }
+          clipPoly.lineTo(px+tx*span+ux*span,py+ty*span+uy*span);
+          clipPoly.lineTo(px-tx*span+ux*span,py-ty*span+uy*span);
+          clipPoly.closePath();
+          c.save();c.clip(clipPoly);sheet(index,0,c);c.restore();
+          const w=Math.min(92,12+Math.sqrt(Math.max(0,dist))*3.1,Math.max(0,(pState.maxD-dist)*.95));
+          if(w>2) {
+            c.save();c.clip(surface);
+            c.translate(px,py);c.rotate(Math.atan2(uy,ux));
+            // Shadow cast on lower sheet
+            const sh=c.createLinearGradient(-w-16,0,10,0);
+            sh.addColorStop(0,'#5b302500');sh.addColorStop(.7,'#5b30253a');sh.addColorStop(1,'#5b302568');
+            c.fillStyle=sh;c.fillRect(-w-16,-420,w+26,840);
+            // Rolled 3D translucent wax cylinder along peel line
+            const fold=c.createLinearGradient(-w,0,14,0);
+            const h=hues[index%hues.length];
+            fold.addColorStop(0,'hsl('+h+' 70% 52% / .82)');
+            fold.addColorStop(.18,'hsl('+h+' 82% 66%)');
+            fold.addColorStop(.52,'#fff7e6');
+            fold.addColorStop(.82,'hsl('+h+' 88% 72%)');
+            fold.addColorStop(1,'hsl('+h+' 65% 56%)');
+            c.fillStyle=fold;
+            c.beginPath();c.roundRect(-w,-380,w+14,760,Math.min(18,w*.35));c.fill();
+            // Thin glistening spiral rim lines
+            c.strokeStyle='#ffffffaa';c.lineWidth=2.5;
+            c.beginPath();c.moveTo(-w*.48,-360);c.lineTo(-w*.48,360);c.stroke();
+            c.strokeStyle='#7a382e44';c.lineWidth=1.5;
+            c.beginPath();c.moveTo(-w*.82,-360);c.lineTo(-w*.82,360);c.stroke();
+            c.restore();
+          }
+        }
+        for(let i=flakes.length-1;i>=0;i--) {
+          const f=flakes[i], age=(now-f.at)/(f.full?460:520);
+          if(age>=1 || reduced.matches) {flakes.splice(i,1);continue;}
+          moving=true;
+          const t=age, curl=1-.35*t;
+          const fx=f.x+f.vx*t, fy=f.y+f.vy*t+280*t*t;
+          c.save();c.translate(fx,fy);c.rotate(Math.atan2(f.uy,f.ux)+f.spin*t);
+          c.globalAlpha=1-t*t;
+          const rw=f.w*(0.65+0.35*curl), rl=f.len*(1-0.28*t);
+          const fg=c.createLinearGradient(-rw*.5,0,rw*.5,0);
+          fg.addColorStop(0,'hsl('+f.hue+' 75% 55%)');fg.addColorStop(.5,'#fff4dc');fg.addColorStop(1,'hsl('+f.hue+' 80% 66%)');
+          c.fillStyle=fg;
+          c.beginPath();c.roundRect(-rw*.5,-rl*.5,rw,rl,rw*.45);c.fill();
+          c.strokeStyle='#ffffff99';c.lineWidth=2;c.stroke();
+          c.restore();
+        }
+        return moving;
       }
     };
   }
   if(kind==='honey') {
-    const cells=[];
-    for(let row=-3;row<=3;row++) for(let col=-3;col<=3;col++) {
-      const x=320+(col+(row%2)*.5)*82,y=309+row*71;
-      if(Math.hypot(x-320,y-309)>260) continue;
-      const shape=new Path2D();
-      for(let j=0;j<6;j++) {
-        const a=(j+.5)*Math.PI/3;
-        shape[j?'lineTo':'moveTo'](x+43*Math.cos(a),y+43*Math.sin(a));
+    function buildCells(fine) {
+      const list=[];
+      if(!fine) {
+        for(let row=-3;row<=3;row++) for(let col=-3;col<=3;col++) {
+          const x=320+(col+(row%2)*.5)*82,y=309+row*71;
+          if(Math.hypot(x-320,y-309)>260) continue;
+          const shape=new Path2D();
+          for(let j=0;j<6;j++) {
+            const a=(j+.5)*Math.PI/3;
+            shape[j?'lineTo':'moveTo'](x+43*Math.cos(a),y+43*Math.sin(a));
+          }
+          shape.closePath();list.push({x,y,shape,tint:random(),depth:0,r:43});
+        }
+        return list;
       }
-      shape.closePath();cells.push({x,y,shape,tint:random(),depth:0});
+      for(let row=-6;row<=6;row++) for(let col=-6;col<=6;col++) {
+        const x=320+(col+(Math.abs(row)%2)*.5)*45,y=309+row*39;
+        if(Math.hypot(x-320,y-309)>254) continue;
+        const pts=[], shape=new Path2D();
+        for(let j=0;j<6;j++) {
+          const a=(j+.5)*Math.PI/3;
+          const px=x+24.5*Math.cos(a), py=y+24.5*Math.sin(a);
+          pts.push([px,py]);
+          shape[j?'lineTo':'moveTo'](px,py);
+        }
+        shape.closePath();
+        list.push({x,y,pts,shape,tint:random(),depth:0,creaked:false,mode:'slow',sx:0,sy:0,r:24.5});
+      }
+      return list;
     }
-    let finger=null,previous=0,drip=null;
+    let cells=buildCells(polish);
+    let finger=null,previous=0,drip=null,fingerSpeed=0,cascadeStep=0,lastCreak=-Infinity;
+    const splashes=[];
     function press(p) {
-      if(!cells.some(q=>c.isPointInPath(q.shape,p.x,p.y))) return;
+      if(!cells.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r*1.15)) return;
       finger=p;previous=performance.now();drip=null;
     }
     return {
+      setPolish(next) {
+        polish=!!next;cells=buildCells(polish);
+        finger=null;drip=null;splashes.length=0;fingerSpeed=0;cascadeStep=0;
+      },
       down:press,
-      move(a,b) {if(finger) finger=b;else press(b);},
-      up(cancel=false) {
-        if(finger && !cancel && cells.some(q=>q.depth>=1 && Math.hypot(q.x-finger.x,q.y-finger.y)<52)) {
-          drip={...finger,time:performance.now()};cue('honeyLift',finger.x);
+      move(a,b,v) {
+        if(!polish) {if(finger) finger=b;else press(b);return;}
+        fingerSpeed=Math.max(fingerSpeed*.4,v);
+        if(!finger) press(b);
+        finger=b;
+        if(fingerSpeed>=.28) {
+          const dx=b.x-a.x, dy=b.y-a.y, dlen=Math.hypot(dx,dy)||1;
+          const sx=dx/dlen, sy=dy/dlen;
+          sweep(a,b,(px,py)=>{
+            for(const q of cells) {
+              if(q.depth>=1) continue;
+              const dist=Math.hypot(q.x-px,q.y-py);
+              if(dist>31) continue;
+              q.depth=Math.min(1,q.depth+.62);
+              q.sx=sx;q.sy=sy;
+              if(q.depth===1) {
+                q.open=performance.now();q.mode='fast';
+                if(!reduced.matches) {
+                  for(let s=0;s<3;s++) {
+                    const ang=Math.atan2(sy,sx)+(random()-.5)*1.4;
+                    const spd=65+random()*105;
+                    splashes.push({x:q.x,y:q.y,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd-40,at:q.open,r:2.5+random()*3});
+                  }
+                }
+                const now=q.open;
+                if(now-last>22) {
+                  last=now;
+                  cue('honeyCascade',q.x,Math.min(1,fingerSpeed),(cascadeStep++)%8);
+                }
+              }
+            }
+          });
         }
-        finger=null;
+      },
+      up(cancel=false) {
+        if(finger && !cancel && cells.some(q=>q.depth>=1 && Math.hypot(q.x-finger.x,q.y-finger.y)<(polish?44:52))) {
+          drip={...finger,time:performance.now()};cue('honeyLift',finger.x,polish?.85:0);
+        }
+        finger=null;fingerSpeed=0;
       },
       draw(now) {
         wash('#fff1bd','#edb86c');
         const dt=Math.min(48,now-previous);previous=now;
+        if(polish) fingerSpeed*=Math.exp(-dt*.012);
         let flowing=false;
+        if(!polish) {
+          for(const q of cells) {
+            const {x,y,shape}=q;
+            const distance=finger?Math.hypot(x-finger.x,y-finger.y):Infinity;
+            if(distance<133 && q.depth<1) {
+              q.depth=Math.min(1,q.depth+dt/(220+distance*6));
+              if(q.depth===1) {
+                q.open=now;
+                if(now-last>60) {cue('honeyPop',x,q.tint);last=now;}
+              }
+            }
+            const opened=q.depth===1;
+            const flow=opened?(reduced.matches?1:Math.min(1,(now-q.open)/660)):0;
+            if(opened && flow<1) flowing=true;
+            c.save();c.translate(0,7);c.fillStyle='#b85c11';c.fill(shape);c.restore();
+            const g=c.createRadialGradient(x-10,y-14,3,x,y,47);
+            g.addColorStop(0,opened?'#ffba13':'#fff0a3');
+            g.addColorStop(.66,opened?'#e67900':'hsl('+(38+q.tint*8)+' 97% 60%)');
+            g.addColorStop(1,opened?'#8a3602':'#d5730e');
+            c.fillStyle=g;c.fill(shape);c.strokeStyle='#fff1a8';c.lineWidth=4;c.stroke(shape);
+            disk(x,y,31*q.depth,'#a749012e');
+            c.beginPath();c.ellipse(x-12,y-15,opened?12:8,4,-.62,0,Math.PI*2);
+            c.fillStyle='#fffce1ca';c.fill();
+            if(opened) {
+              const squeeze=Math.max(0,1-distance/66);
+              const dy=flow*32+10*squeeze;
+              c.strokeStyle='#ffad06cf';c.lineCap='round';c.lineWidth=15;
+              c.beginPath();c.moveTo(x,y+7);c.lineTo(x,y+dy);c.stroke();
+              disk(x,y+dy,8+flow*5,'#ffac00');disk(x-4,y+dy-4,3,'#fff5ad');
+            }
+          }
+          if(drip) {
+            const t=(now-drip.time)/430;
+            if(t>=1 || reduced.matches) drip=null;
+            else {
+              c.save();c.globalAlpha=1-t;disk(drip.x,drip.y+70*t*t,12-t*5,'#d87500');
+              disk(drip.x-3,drip.y+70*t*t-3,3,'#fff4a6');c.restore();
+            }
+          }
+          return !!finger || flowing || !!drip;
+        }
+        // Polished fine-cell honeycomb with slow ooze vs fast swipe cascade
         for(const q of cells) {
           const {x,y,shape}=q;
           const distance=finger?Math.hypot(x-finger.x,y-finger.y):Infinity;
-          if(distance<133 && q.depth<1) {
-            q.depth=Math.min(1,q.depth+dt/(220+distance*6));
+          if(finger && fingerSpeed<.28 && distance<66 && q.depth<1) {
+            q.depth=Math.min(1,q.depth+dt/(165+distance*4.5));
+            if(q.depth>=.45 && !q.creaked) {
+              q.creaked=true;
+              if(now-lastCreak>85) {lastCreak=now;cue('honeyCreak',x,q.tint);}
+            }
             if(q.depth===1) {
-              q.open=now;
-              if(now-last>60) {cue('honeyPop',x,q.tint);last=now;}
+              q.open=now;q.mode='slow';
+              if(now-last>70) {last=now;cue('honeyOoze',x,q.tint);}
             }
           }
           const opened=q.depth===1;
-          const flow=opened?(reduced.matches?1:Math.min(1,(now-q.open)/660)):0;
+          const flow=opened?(reduced.matches?1:Math.min(1,(now-q.open)/(q.mode==='slow'?820:420))):0;
           if(opened && flow<1) flowing=true;
-          c.save();c.translate(0,7);c.fillStyle='#b85c11';c.fill(shape);c.restore();
-          const g=c.createRadialGradient(x-10,y-14,3,x,y,47);
-          g.addColorStop(0,opened?'#ffba13':'#fff0a3');
-          g.addColorStop(.66,opened?'#e67900':'hsl('+(38+q.tint*8)+' 97% 60%)');
-          g.addColorStop(1,opened?'#8a3602':'#d5730e');
-          c.fillStyle=g;c.fill(shape);c.strokeStyle='#fff1a8';c.lineWidth=4;c.stroke(shape);
-          disk(x,y,31*q.depth,'#a749012e');
-          c.beginPath();c.ellipse(x-12,y-15,opened?12:8,4,-.62,0,Math.PI*2);
-          c.fillStyle='#fffce1ca';c.fill();
-          if(opened) {
-            const squeeze=Math.max(0,1-distance/66);
-            const dy=flow*32+10*squeeze;
-            c.strokeStyle='#ffad06cf';c.lineCap='round';c.lineWidth=15;
-            c.beginPath();c.moveTo(x,y+7);c.lineTo(x,y+dy);c.stroke();
-            disk(x,y+dy,8+flow*5,'#ffac00');disk(x-4,y+dy-4,3,'#fff5ad');
+          c.save();
+          if(q.depth>0 && !reduced.matches) {
+            const sq=1-q.depth*.09;
+            c.translate(x+q.sx*q.depth*4,y+q.sy*q.depth*4);c.scale(sq,1-(q.depth*.12));c.translate(-x,-y);
           }
+          c.save();c.translate(0,4.5);c.fillStyle='#b35710';c.fill(shape);c.restore();
+          const g=c.createRadialGradient(x-6,y-8,2,x,y,27);
+          g.addColorStop(0,opened?'#ffbc18':'#fff2ac');
+          g.addColorStop(.64,opened?'#e37400':'hsl('+(38+q.tint*9)+' 96% 59%)');
+          g.addColorStop(1,opened?'#863302':'#d16d0c');
+          c.fillStyle=g;c.fill(shape);c.strokeStyle=q.depth>.2&&!opened?'#ffe194':'#fff3b3';c.lineWidth=2.6;c.stroke(shape);
+          if(q.depth>0) disk(x,y,17*q.depth,'#9c43003a');
+          c.beginPath();c.ellipse(x-7,y-9,opened?7.5:5,2.4,-.6,0,Math.PI*2);
+          c.fillStyle='#fffde4ca';c.fill();
+          c.restore();
+        }
+        // Glossy overflowing honey pools across opened rooms
+        for(const q of cells) {
+          if(q.depth<1) continue;
+          const flow=reduced.matches?1:Math.min(1,(now-q.open)/(q.mode==='slow'?820:420));
+          const distance=finger?Math.hypot(q.x-finger.x,q.y-finger.y):Infinity;
+          const squeeze=Math.max(0,1-distance/54);
+          const poolR=14+flow*11+squeeze*4;
+          const pg=c.createRadialGradient(q.x-4,q.y-4,2,q.x,q.y+2,poolR);
+          pg.addColorStop(0,'#ffe870d8');pg.addColorStop(.55,'#ffa600c4');pg.addColorStop(1,'#c75e0088');
+          disk(q.x,q.y+2,poolR,pg);
+          if(q.mode==='slow') {
+            const dy=flow*24+squeeze*8;
+            c.strokeStyle='#ffa808cc';c.lineCap='round';c.lineWidth=9;
+            c.beginPath();c.moveTo(q.x,q.y+4);c.lineTo(q.x,q.y+dy);c.stroke();
+            disk(q.x,q.y+dy,5.5+flow*3.5,'#ffae00');disk(q.x-2,q.y+dy-2,2,'#fff8c4');
+          }
+        }
+        for(let i=splashes.length-1;i>=0;i--) {
+          const s=splashes[i], age=(now-s.at)/360;
+          if(age>=1 || reduced.matches) {splashes.splice(i,1);continue;}
+          flowing=true;
+          const x=s.x+s.vx*age*.35, y=s.y+s.vy*age*.35+140*age*age;
+          c.save();c.globalAlpha=1-age;
+          disk(x,y,s.r*(1-.4*age),'#ffb308');
+          disk(x-1,y-1,s.r*.35,'#fff7bf');c.restore();
         }
         if(drip) {
-          const t=(now-drip.time)/430;
+          const t=(now-drip.time)/480;
           if(t>=1 || reduced.matches) drip=null;
           else {
-            c.save();c.globalAlpha=1-t;disk(drip.x,drip.y+70*t*t,12-t*5,'#d87500');
-            disk(drip.x-3,drip.y+70*t*t-3,3,'#fff4a6');c.restore();
+            // Golden viscous thread snapping into falling drop
+            c.save();c.globalAlpha=1-t;
+            if(t<.35) {
+              c.strokeStyle='#ffb617bb';c.lineWidth=3.5*(1-t*2);
+              c.beginPath();c.moveTo(drip.x,drip.y);c.lineTo(drip.x,drip.y+68*t*t);c.stroke();
+            }
+            disk(drip.x,drip.y+82*t*t,11-t*4,'#dc7800');
+            disk(drip.x-3,drip.y+82*t*t-3,3,'#fff5ab');c.restore();
           }
         }
-        return !!finger || flowing || !!drip;
+        return !!finger || flowing || !!drip || splashes.length>0;
+      }
+    };
+  }
+  if(kind==='velcro') {
+    const N=64, x0=76, wTotal=488, colW=wTotal/N, yTop=195, hBand=250;
+    const attached=new Uint8Array(N).fill(1);
+    attached[0]=attached[1]=attached[N-2]=attached[N-1]=0;
+    const stretch=new Float32Array(N);
+    const sparks=[];
+    let gesture=null, finger=null, lastCol=-1, pressMarks=[];
+    const colX=i=>x0+(i+.5)*colW;
+    const xToCol=x=>Math.max(0,Math.min(N-1,Math.floor((x-x0)/colW)));
+    function updateHint() {
+      const openCount=attached.reduce((s,a)=>s+(1-a),0);
+      if(openCount>=N-4) hint('指で押さえてなぞると、また貼り付くよ','Press and rub across the strap to re-stick.');
+      else if(openCount>10) hint('ゆっくり剥がすと繊維音・速く引くとバリバリ・押すと貼り直し','Peel slow for crisp hooks, rip fast to roar, or press to re-stick.');
+      else hint('端からゆっくり剥がすと繊維音、速く引くとバリバリ。押して貼り直す','Peel slowly for fine fiber snaps, rip fast to roar. Press to re-stick.');
+    }
+    function spawnSparks(x,v) {
+      if(reduced.matches) return;
+      const now=performance.now();
+      for(let k=0;k<(v>.35?3:2);k++) {
+        sparks.push({x,y:yTop+24+random()*(hBand-48),vx:(random()-.5)*(45+v*95),vy:-20-random()*55,at:now});
+      }
+    }
+    function stepGesture(a,b,v) {
+      finger=b;
+      if(gesture==='peel') {
+        const c0=xToCol(a.x), c1=xToCol(b.x);
+        const dir=c1>=c0?1:-1;
+        const newly=[];
+        for(let i=c0;;i+=dir) {
+          if(attached[i]) {
+            const hasOpenNeighbor=(i>0&&!attached[i-1])||(i<N-1&&!attached[i+1]);
+            if(hasOpenNeighbor || Math.abs(i-lastCol)<=3) {
+              attached[i]=0;stretch[i]=0;newly.push(i);lastCol=i;
+            }
+          } else {
+            lastCol=i;
+          }
+          if(i===c1) break;
+        }
+        if(newly.length) {
+          const now=performance.now();
+          const cx=colX(newly[newly.length-1]);
+          spawnSparks(cx,v);
+          if(v<.30 && newly.length<=2) {
+            if(now-last>20) {
+              last=now;
+              cue('velcroHook',cx,v,newly[0]/N);
+            }
+          } else {
+            if(now-last>34) {
+              last=now;
+              cue('velcroRip',cx,Math.max(.35,v),Math.min(1,newly.length/6));
+            }
+          }
+          updateHint();
+        }
+        // Stretch tension on attached columns right ahead of finger
+        const ci=xToCol(b.x);
+        for(let i=0;i<N;i++) {
+          if(!attached[i]) continue;
+          const dist=Math.abs(i-ci);
+          stretch[i]=dist<=4 ? Math.max(stretch[i],1-dist*.22) : stretch[i]*.85;
+        }
+      } else if(gesture==='press') {
+        const c0=xToCol(a.x), c1=xToCol(b.x);
+        const lo=Math.max(2,Math.min(c0,c1)-2), hi=Math.min(N-3,Math.max(c0,c1)+2);
+        let stuck=0, lastX=b.x;
+        for(let i=lo;i<=hi;i++) {
+          if(!attached[i]) {attached[i]=1;stuck++;lastX=colX(i);}
+        }
+        pressMarks.push({x:b.x,y:Math.max(yTop+25,Math.min(yTop+hBand-25,b.y)),at:performance.now()});
+        if(stuck) {
+          const now=performance.now();
+          if(now-last>42) {
+            last=now;
+            cue('velcroPress',lastX,Math.min(1,.25+v*.6+stuck/10));
+          }
+          updateHint();
+        }
+      }
+    }
+    return {
+      setPolish(next) {polish=!!next;},
+      down(p) {
+        finger=p;
+        if(p.y<yTop-35 || p.y>yTop+hBand+35) {gesture=null;return;}
+        const ci=xToCol(p.x);
+        const openCount=attached.reduce((s,a)=>s+(1-a),0);
+        const atTab=ci<=6 || ci>=N-7;
+        let nearBoundary=false;
+        for(let k=Math.max(0,ci-6);k<=Math.min(N-1,ci+6);k++) {
+          if(attached[k] && ((k>0&&!attached[k-1])||(k<N-1&&!attached[k+1]))) nearBoundary=true;
+        }
+        if(openCount>=N-4 || (!attached[ci] && openCount>=6 && !atTab && !nearBoundary)) {
+          gesture='press';
+          stepGesture(p,p,.25);
+        } else {
+          gesture='peel';
+          lastCol=ci;
+          stepGesture(p,p,.18);
+        }
+      },
+      move(a,b,v) {
+        if(!gesture) this.down(a);
+        if(gesture) stepGesture(a,b,v);
+      },
+      up() {gesture=null;finger=null;lastCol=-1;},
+      draw(now) {
+        wash('#f5ede2','#cbb7a1');
+        // Subtle woven canvas mat shadow
+        c.save();c.shadowBlur=22;c.shadowColor='#5a402c44';c.shadowOffsetY=10;
+        c.fillStyle='#3b3532';c.beginPath();c.roundRect(x0,yTop,wTotal,hBand,18);c.fill();c.restore();
+        // Bottom loop bed (fuzzy dark charcoal loops)
+        c.save();c.beginPath();c.roundRect(x0,yTop,wTotal,hBand,18);c.clip();
+        c.fillStyle='#2b2624';c.fillRect(x0,yTop,wTotal,hBand);
+        for(let i=0;i<N;i++) {
+          const x=x0+i*colW;
+          for(let r=0;r<16;r++) {
+            const py=yTop+8+r*15+((i%2)*6);
+            c.fillStyle=(i+r)%3?'#47403c':'#1c1817';
+            c.fillRect(x+1,py,colW-2,4);
+          }
+        }
+        c.restore();
+        // Taut nylon micro-fibers stretching across the V-shaped opening front
+        c.save();
+        for(let i=0;i<N;i++) {
+          const x=colX(i);
+          if(!attached[i] && ((i>0&&attached[i-1])||(i<N-1&&attached[i+1]))) {
+            c.strokeStyle='#fff7eb99';c.lineWidth=1.1;
+            for(let r=0;r<12;r++) {
+              const py=yTop+16+r*20;
+              c.beginPath();c.moveTo(x,py);c.lineTo(x+(i<32?-16:16),py-12);c.stroke();
+            }
+          } else if(attached[i] && stretch[i]>.08) {
+            const lift=stretch[i]*14;
+            c.strokeStyle='rgba(255,244,225,'+(0.6*stretch[i])+')';c.lineWidth=1.2;
+            for(let r=0;r<10;r++) {
+              const py=yTop+18+r*22;
+              c.beginPath();c.moveTo(x,py);c.lineTo(x,py-lift);c.stroke();
+            }
+          }
+        }
+        c.restore();
+        // Upper hook strap rendered column by column (lifted & curling wherever detached)
+        let moving=false;
+        for(let i=0;i<N;i++) {
+          if(!attached[i] && stretch[i]>0) stretch[i]=0;
+          if(attached[i] && stretch[i]>.01) {stretch[i]*=.86;moving=true;}
+          const x=x0+i*colW;
+          const open=attached[i]?0:1;
+          const liftY=open?-22-Math.sin((i/N)*Math.PI)*10 : -stretch[i]*6;
+          const liftX=open?(i<32?-10:10):0;
+          c.save();
+          if(open) {
+            c.globalAlpha=.86;
+            c.fillStyle='#5c3b2e33';
+            c.fillRect(x+liftX+2,yTop+8,colW+.5,hBand-16);
+          }
+          const g=c.createLinearGradient(0,yTop+liftY,0,yTop+hBand+liftY);
+          g.addColorStop(0,open?'#f5e4cd':'#e8d4bc');
+          g.addColorStop(.5,open?'#e2c5a6':'#d4b696');
+          g.addColorStop(1,open?'#c9a683':'#b89573');
+          c.fillStyle=g;
+          c.fillRect(x+liftX,yTop+liftY,colW+.6,hBand);
+          // Fine fabric weave & stitch line
+          if(i%2===0) {
+            c.fillStyle='#ffffff24';c.fillRect(x+liftX,yTop+liftY+8,1.5,hBand-16);
+          }
+          c.fillStyle='#916e4e66';
+          c.fillRect(x+liftX+1,yTop+liftY+9,colW-2,2.5);
+          c.fillRect(x+liftX+1,yTop+liftY+hBand-12,colW-2,2.5);
+          c.restore();
+        }
+        // Pull-tab accents on left and right edges
+        for(const tx of [x0+7, x0+wTotal-13]) {
+          c.fillStyle='#9b4d3e';c.fillRect(tx,yTop+hBand*.34-22,6,hBand*.32);
+        }
+        while(pressMarks.length && now-pressMarks[0].at>240) pressMarks.shift();
+        for(const pm of pressMarks) {
+          const t=(now-pm.at)/240; moving=true;
+          ring(pm.x,pm.y,12+24*t,'rgba(255,249,232,'+(0.65*(1-t))+')',2.5);
+        }
+        for(let i=sparks.length-1;i>=0;i--) {
+          const s=sparks[i], age=(now-s.at)/280;
+          if(age>=1 || reduced.matches) {sparks.splice(i,1);continue;}
+          moving=true;
+          c.save();c.globalAlpha=1-age;
+          c.strokeStyle='#fff8e8';c.lineWidth=1.5;
+          c.beginPath();c.moveTo(s.x+s.vx*age*.3,s.y+s.vy*age*.3);
+          c.lineTo(s.x+s.vx*age*.3+4,s.y+s.vy*age*.3-6);c.stroke();c.restore();
+        }
+        return moving || !!finger;
       }
     };
   }
@@ -203,7 +692,7 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
     let finger=null,count=0,previous=0;
     // Chain anchors are sampled by distance along the gesture, not by frame count.
     let mode='gather', nextLink=0, travel=0, lastImpact=-Infinity;
-    const chain=[], trail=[];
+    const chain=[], trail=[], loops=[], snapGlows=[];
     const clamp=v=>Math.max(16,Math.min(624,v));
     function trace(p) {
       const point={x:clamp(p.x),y:clamp(p.y)};
@@ -218,6 +707,27 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
       finger=point;
     }
     let closed=false,grab=null,rebound=null,settleBudget=0,lastSettle=-Infinity,closeWave=0;
+    let activeLoop=null, loopSerial=1;
+    // Geometric craft lattice (60-degree triangular grid)
+    const GS=30, GH=GS*Math.sqrt(3)/2;
+    const latticeToXY=(col,row)=>({x:320+(col+(Math.abs(row)%2)*.5)*GS, y:320+row*GH});
+    function nearestLattice(x,y,exclude) {
+      let best=null, bestD=Infinity;
+      const rApprox=Math.round((y-320)/GH);
+      for(let row=rApprox-2;row<=rApprox+2;row++) {
+        const cApprox=Math.round((x-320)/GS-(Math.abs(row)%2)*.5);
+        for(let col=cApprox-2;col<=cApprox+2;col++) {
+          const pt=latticeToXY(col,row);
+          if(pt.x<28||pt.x>612||pt.y<28||pt.y>612) continue;
+          const occupied=beads.some(b=>b.craft && !exclude?.has(b) && b.craft.col===col && b.craft.row===row);
+          if(occupied) continue;
+          const d=Math.hypot(pt.x-x,pt.y-y);
+          if(d<bestD) {bestD=d;best={col,row,x:pt.x,y:pt.y,d};}
+        }
+      }
+      return best;
+    }
+    let craftGrab=null, lastGatherCue=-Infinity, craftHinted=false;
     function canClose() {
       const start=trail[trail.length-1];
       if(!start || travel<245 || travel>2040 || Math.hypot(start.x-finger.x,start.y-finger.y)>48) return false;
@@ -243,7 +753,7 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
     }
     function attach(end,dist) {
       let nearest=null;
-      for(const b of beads) if(b.slot===undefined) {
+      for(const b of beads) if(b.slot===undefined && b.loopId===undefined) {
         const d=Math.hypot(end.x-b.x,end.y-b.y);
         if(d<dist) {nearest=b;dist=d;}
       }
@@ -260,15 +770,26 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
         if(i===chain.length) attach(target,Infinity);
         Object.assign(chain[i],target);
       }
-      closed=true;closeWave=performance.now();loopHint(true);
+      const now=performance.now();
+      if(polish) {
+        const lp={id:loopSerial++, beads:[...chain], closeWave:now};
+        for(const b of lp.beads) b.loopId=lp.id;
+        loops.push(lp);
+        chain.length=trail.length=0;nextLink=travel=0;
+        closed=true;activeLoop=lp;closeWave=now;
+        hint('長押しで伸縮・短ドラッグで輪同士を吸着・タップでほどく','Hold to stretch, drag to move & snap loops, tap to scatter.');
+      } else {
+        closed=true;closeWave=now;loopHint(true);
+      }
       cue('loopClose',finger.x,n/70);
       finger=null;
     }
     function deform(g,elapsed=0) {
-      for(const b of chain) {
+      const arr=g.beads||chain;
+      for(const b of arr) {
         const gap=Math.abs(b.slot-g.slot);
-        const distance=Math.min(gap,chain.length-gap);
-        const weight=Math.cos(Math.PI*distance/chain.length)**4;
+        const distance=Math.min(gap,arr.length-gap);
+        const weight=Math.cos(Math.PI*distance/arr.length)**4;
         const t=Math.max(0,elapsed-distance*9);
         const spring=elapsed>=640?0:Math.exp(-t/105)*Math.cos(t*.026);
         const origin=g.points[b.slot];
@@ -277,11 +798,12 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
       }
     }
     function dragLoop(p) {
+      const arr=grab.beads||chain;
       const dx=p.x-grab.x,dy=p.y-grab.y;
       if(Math.hypot(dx,dy)<10 && !grab.moved) return;
       grab.moved=true;
       if(grab.stretch) {
-        const limit=Math.min(155,chain.length*4);
+        const limit=Math.min(155,arr.length*4);
         const scale=Math.min(1,limit/Math.max(1,Math.hypot(dx,dy)));
         grab.dx=dx*scale;grab.dy=dy*scale;finger=p;
         deform(grab);
@@ -298,13 +820,37 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
         }
         return;
       }
-      const x=Math.max(grab.left,Math.min(grab.right,dx));
-      const y=Math.max(grab.top,Math.min(grab.bottom,dy));
+      let x=Math.max(grab.left,Math.min(grab.right,dx));
+      let y=Math.max(grab.top,Math.min(grab.bottom,dy));
       const stepDist=Math.hypot(x-grab.dx,y-grab.dy);
       grab.distance+=stepDist;
       grab.dx=x;grab.dy=y;finger=p;
-      for(const b of chain) {
+      for(const b of arr) {
         b.x=grab.points[b.slot].x+x;b.y=grab.points[b.slot].y+y;
+      }
+      // Magnetic attraction snap between multiple closed loops!
+      if(polish && loops.length>1 && grab.loop) {
+        for(const other of loops) {
+          if(other===grab.loop || grab.snappedLoops.has(other)) continue;
+          let minD=Infinity, pair=null;
+          for(const b of arr) for(const q of other.beads) {
+            const d=Math.hypot(q.x-b.x,q.y-b.y);
+            if(d<minD) {minD=d;pair=[b,q];}
+          }
+          if(pair && minD<34) {
+            grab.snappedLoops.add(other);
+            const [b,q]=pair, d=Math.max(1,minD);
+            const shift=((d-29)/d);
+            const sx=(q.x-b.x)*shift, sy=(q.y-b.y)*shift;
+            const cx=Math.max(grab.left-x,Math.min(grab.right-x,sx));
+            const cy=Math.max(grab.top-y,Math.min(grab.bottom-y,sy));
+            for(const m of arr) {m.x+=cx;m.y+=cy;}
+            grab.points=arr.map(m=>({x:m.x-x,y:m.y-y}));
+            snapGlows.push({ax:b.x,ay:b.y,bx:q.x,by:q.y,at:performance.now()});
+            cue('groupSnap',(b.x+q.x)*.5,.72);
+            break;
+          }
+        }
       }
       const now=performance.now();
       const rollMin=polish?24:32, rollGap=polish?58:80;
@@ -332,25 +878,39 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
       }
     }
     function paintChain() {
-      // Leave a narrow channel around the string, so loose beads never mask a link.
-      for(const b of beads) if(b.slot===undefined) {
-        for(const q of chain) {
+      const allLoopBeads=polish ? loops.flatMap(l=>l.beads).concat(chain) : chain;
+      // Leave a narrow channel around strings so loose beads never mask a link.
+      for(const b of beads) if(b.slot===undefined && b.loopId===undefined) {
+        for(const q of allLoopBeads) {
           const dx=b.x-q.x,dy=b.y-q.y,d=Math.hypot(dx,dy);
           if(d>=35) continue;
           const angle=d<.01?b.hue:Math.atan2(dy,dx);
           b.x+=Math.cos(angle)*(35-d);b.y+=Math.sin(angle)*(35-d);
         }
       }
-      const tension=polish && grab?.stretch ? Math.min(1,Math.hypot(grab.dx,grab.dy)/Math.max(1,Math.min(155,chain.length*4))) : 0;
-      c.lineCap='round';c.lineWidth=7+tension*1.8;
-      c.strokeStyle=tension>.05 ? 'hsl('+(170-tension*128)+' 98% '+(81+tension*8)+'% / .84)' : '#a9fff2bc';
-      c.beginPath();
-      for(const b of chain) {
-        if(b.slot && (closed || Math.hypot(b.x-chain[b.slot-1].x,b.y-chain[b.slot-1].y)<48)) c.lineTo(b.x,b.y);
-        else c.moveTo(b.x,b.y);
+      const drawLoopPath=(arr,isClosed,isStretched,ten)=>{
+        if(!arr.length) return;
+        c.lineCap='round';c.lineWidth=7+ten*1.8;
+        c.strokeStyle=isStretched && ten>.05 ? 'hsl('+(170-ten*128)+' 98% '+(81+ten*8)+'% / .84)' : '#a9fff2bc';
+        c.beginPath();
+        for(const b of arr) {
+          if(b.slot && (isClosed || Math.hypot(b.x-arr[b.slot-1].x,b.y-arr[b.slot-1].y)<48)) c.lineTo(b.x,b.y);
+          else c.moveTo(b.x,b.y);
+        }
+        if(isClosed) c.closePath();
+        c.stroke();
+      };
+      if(polish) {
+        for(const lp of loops) {
+          const isGrab=grab?.loop===lp && grab?.stretch;
+          const ten=isGrab ? Math.min(1,Math.hypot(grab.dx,grab.dy)/Math.max(1,Math.min(155,lp.beads.length*4))) : 0;
+          drawLoopPath(lp.beads,true,isGrab,ten);
+        }
+        if(chain.length) drawLoopPath(chain,false,false,0);
+      } else {
+        const tension=grab?.stretch ? Math.min(1,Math.hypot(grab.dx,grab.dy)/Math.max(1,Math.min(155,chain.length*4))) : 0;
+        drawLoopPath(chain,closed,!!grab?.stretch,tension);
       }
-      if(closed) c.closePath();
-      c.stroke();
     }
     function repel(p,speed) {
       finger={x:clamp(p.x),y:clamp(p.y)};
@@ -390,53 +950,254 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
     function attract(p) {
       finger=p;
       for(const b of beads) {
-        if(b.slot!==undefined || Math.hypot(p.x-b.x,p.y-b.y)>110) continue;
+        if(b.slot!==undefined || b.loopId!==undefined) continue;
+        const d=Math.hypot(p.x-b.x,p.y-b.y);
+        if(d>110) continue;
         b.slot=count++;b.clicked=false;
+        b.pullRate=polish?(14+(1-d/110)*13):19;
       }
     }
+    // Craft mode helpers: 60-deg geometric lattice + component BFS + 1-by-1 peel
+    function craftComp(seed) {
+      const comp=[seed], seen=new Set([seed]);
+      for(let i=0;i<comp.length;i++) {
+        const u=comp[i];
+        for(const v of beads) {
+          if(!v.craft || seen.has(v)) continue;
+          if(Math.hypot(u.x-v.x,u.y-v.y)<=34) {seen.add(v);comp.push(v);}
+        }
+      }
+      return comp;
+    }
+    function craftTrace(p) {
+      finger={x:clamp(p.x),y:clamp(p.y)};
+      const bondedCount=beads.filter(b=>b.craft).length;
+      for(const b of beads) {
+        if(b.craft || b.loopId!==undefined || b.slot!==undefined) continue;
+        if(Math.hypot(finger.x-b.x,finger.y-b.y)>66) continue;
+        // Prefer unoccupied lattice spots near the finger that touch existing craft beads
+        const cell=nearestLattice(finger.x+(b.x-finger.x)*.35,finger.y+(b.y-finger.y)*.35);
+        if(!cell || cell.d>54) continue;
+        b.craft={col:cell.col,row:cell.row,tx:cell.x,ty:cell.y,snapped:false};
+        b.vx=b.vy=0;
+        const now=performance.now();
+        if(now-last>28) {
+          last=now;
+          cue('craftSnap',cell.x,Math.min(1,(bondedCount+1)/48));
+        }
+        if(!craftHinted && bondedCount>=5) {
+          craftHinted=true;
+          hint('塊を短ドラッグで合体・タップで1粒外し・長押しで1粒ずつ剥がせるよ','Drag a piece to snap together, tap to pop 1 bead, or hold-pull to peel 1-by-1.');
+        }
+      }
+    }
+    function scatterLoop(lp) {
+      const idx=loops.indexOf(lp);
+      if(idx>=0) loops.splice(idx,1);
+      cue('unlinkBeads',lp.beads[0].x,lp.beads.length/70);
+      if(polish) {settleBudget=Math.min(7,3+Math.floor(lp.beads.length/8));lastSettle=performance.now()+110;}
+      for(const b of lp.beads) {
+        const prev=lp.beads[b.slot-1]||lp.beads[1]||b;
+        const a=Math.atan2(b.y-prev.y,b.x-prev.x)+(b.slot%2?1:-1)*1.45;
+        const speed=reduced.matches?75:155+random()*190;
+        b.vx=Math.cos(a)*speed;b.vy=Math.sin(a)*speed;
+        delete b.slot;delete b.loopId;
+      }
+      if(!loops.length && !chain.length) {closed=false;activeLoop=null;loopHint(false);}
+    }
     return {
-      setPolish(next) {polish=!!next;},
+      setPolish(next) {
+        polish=!!next;
+        if(!polish) {
+          // Flatten loops cleanly when toggling back to 52f836b
+          while(loops.length>1) scatterLoop(loops[0]);
+          if(loops.length===1) {
+            const lp=loops.pop();
+            chain.length=0;
+            for(const b of lp.beads){delete b.loopId;chain.push(b);}
+            closed=true;
+          }
+          for(const b of beads) delete b.craft;
+          craftGrab=null;
+        }
+      },
       setMode(next) {
         if(mode===next) return;
-        this.up(true);mode=next;last=lastImpact=-Infinity;settleBudget=0;
+        this.up(true);
+        if(mode==='craft') {for(const b of beads) delete b.craft;}
+        if(mode==='chain') {
+          while(loops.length) {const lp=loops.pop();for(const b of lp.beads){delete b.slot;delete b.loopId;}}
+          closed=false;activeLoop=null;
+        }
+        mode=next;last=lastImpact=-Infinity;settleBudget=0;craftGrab=null;
       },
       down(p){
         previous=performance.now();
         if(rebound) {deform(rebound,640);rebound=null;}
-        if(closed && chain.some(b=>Math.hypot(b.x-p.x,b.y-p.y)<44)) {
-          const xs=chain.map(b=>b.x),ys=chain.map(b=>b.y);
-          const distances=chain.map(b=>Math.hypot(b.x-p.x,b.y-p.y));
-          grab={slot:distances.indexOf(Math.min(...distances)),start:previous,step:.18,
-            x:p.x,y:p.y,dx:0,dy:0,distance:0,points:chain.map(({x,y})=>({x,y})),
-            left:16-Math.min(...xs),right:624-Math.max(...xs),
-            top:16-Math.min(...ys),bottom:624-Math.max(...ys)};
-          finger=p;return;
+        if(mode==='craft') {
+          let hit=null, hd=30;
+          for(const b of beads) if(b.craft) {
+            const d=Math.hypot(b.x-p.x,b.y-p.y);
+            if(d<hd) {hit=b;hd=d;}
+          }
+          if(hit) {
+            const comp=craftComp(hit);
+            craftGrab={start:previous,head:hit,comp,x:p.x,y:p.y,dx:0,dy:0,
+              moved:false,peel:false,peelDist:0,peelCount:0,
+              orig:comp.map(q=>({b:q,x:q.x,y:q.y,col:q.craft.col,row:q.craft.row}))};
+            finger=p;return;
+          }
+          craftTrace(p);return;
         }
-        if(closed) this.up(true);
-        if(mode==='chain') trace(p);
-        else if(mode==='repel') repel(p,.32);
+        if(mode==='chain') {
+          if(polish) {
+            for(let i=loops.length-1;i>=0;i--) {
+              const lp=loops[i];
+              if(lp.beads.some(b=>Math.hypot(b.x-p.x,b.y-p.y)<44)) {
+                const xs=lp.beads.map(b=>b.x),ys=lp.beads.map(b=>b.y);
+                const distances=lp.beads.map(b=>Math.hypot(b.x-p.x,b.y-p.y));
+                grab={loop:lp,beads:lp.beads,slot:distances.indexOf(Math.min(...distances)),start:previous,step:.18,
+                  x:p.x,y:p.y,dx:0,dy:0,distance:0,points:lp.beads.map(({x,y})=>({x,y})),
+                  left:16-Math.min(...xs),right:624-Math.max(...xs),
+                  top:16-Math.min(...ys),bottom:624-Math.max(...ys),snappedLoops:new Set()};
+                activeLoop=lp;finger=p;return;
+              }
+            }
+            trace(p);return;
+          }
+          if(closed && chain.some(b=>Math.hypot(b.x-p.x,b.y-p.y)<44)) {
+            const xs=chain.map(b=>b.x),ys=chain.map(b=>b.y);
+            const distances=chain.map(b=>Math.hypot(b.x-p.x,b.y-p.y));
+            grab={slot:distances.indexOf(Math.min(...distances)),start:previous,step:.18,
+              x:p.x,y:p.y,dx:0,dy:0,distance:0,points:chain.map(({x,y})=>({x,y})),
+              left:16-Math.min(...xs),right:624-Math.max(...xs),
+              top:16-Math.min(...ys),bottom:624-Math.max(...ys)};
+            finger=p;return;
+          }
+          if(closed) this.up(true);
+          trace(p);return;
+        }
+        if(mode==='repel') repel(p,.32);
         else attract(p);
       },
       move(a,b,v){
+        if(mode==='craft') {
+          if(craftGrab) {
+            const d=Math.hypot(b.x-craftGrab.x,b.y-craftGrab.y);
+            if(!craftGrab.peel && !craftGrab.moved && d>=10) craftGrab.moved=true;
+            if(craftGrab.peel) {
+              const step=Math.hypot(b.x-(finger?.x??b.x),b.y-(finger?.y??b.y));
+              finger=b;craftGrab.peelDist+=step;
+              while(craftGrab.peelDist>=28 && craftGrab.comp.length) {
+                craftGrab.peelDist-=28;
+                // Pop the edge-most bead closest to finger one by one!
+                let bestIdx=0, bestScore=Infinity;
+                for(let i=0;i<craftGrab.comp.length;i++) {
+                  const u=craftGrab.comp[i];
+                  let deg=0;
+                  for(const v2 of craftGrab.comp) if(v2!==u && Math.hypot(u.x-v2.x,u.y-v2.y)<=34) deg++;
+                  const score=Math.hypot(u.x-b.x,u.y-b.y)+deg*16;
+                  if(score<bestScore) {bestScore=score;bestIdx=i;}
+                }
+                const popped=craftGrab.comp.splice(bestIdx,1)[0];
+                delete popped.craft;
+                const ang=Math.atan2(b.y-popped.y,b.x-popped.x)+(random()-.5)*.7;
+                const spd=reduced.matches?60:115+random()*75;
+                popped.vx=Math.cos(ang)*spd;popped.vy=Math.sin(ang)*spd;
+                craftGrab.peelCount++;
+                cue('unlinkOne',popped.x,Math.min(1,craftGrab.peelCount/10));
+              }
+              return;
+            }
+            if(craftGrab.moved) {
+              finger=b;
+              craftGrab.dx=b.x-craftGrab.x;craftGrab.dy=b.y-craftGrab.y;
+              for(const item of craftGrab.orig) {
+                item.b.x=clamp(item.x+craftGrab.dx);
+                item.b.y=clamp(item.y+craftGrab.dy);
+              }
+            }
+            return;
+          }
+          sweep(a,b,(x,y)=>craftTrace({x,y}));return;
+        }
         if(grab) {grab.lastSpeed=v;dragLoop(b);}
         else if(mode==='chain') trace(b);
         else if(mode==='repel') sweep(a,b,(x,y)=>repel({x,y},v));
         else sweep(a,b,(x,y)=>attract({x,y}));
       },
       up(cancel=false) {
+        if(mode==='craft') {
+          if(craftGrab) {
+            if(!cancel && !craftGrab.moved && !craftGrab.peel) {
+              // Quick tap pops 1 bead off cleanly!
+              const u=craftGrab.head;
+              delete u.craft;
+              const ang=random()*6.28;
+              u.vx=Math.cos(ang)*140;u.vy=Math.sin(ang)*140;
+              cue('unlinkOne',u.x,.35);
+            } else if(!cancel && craftGrab.moved && !craftGrab.peel && craftGrab.comp.length) {
+              // Snap component onto nearest unoccupied lattice vertices & detect new bonds
+              const compSet=new Set(craftGrab.comp);
+              const existing=beads.filter(q=>q.craft && !compSet.has(q));
+              const seedOrigin=craftGrab.orig[0], seedMoved=seedOrigin.b;
+              const tgt=nearestLattice(seedMoved.x,seedMoved.y,compSet);
+              if(tgt) {
+                const dCol=tgt.col-seedOrigin.col, dRow=tgt.row-seedOrigin.row;
+                // Check all shifted lattice slots are free
+                const parityShift=(Math.abs(tgt.row)%2)-(Math.abs(seedOrigin.row)%2);
+                const mapped=[];
+                let ok=true;
+                for(const item of craftGrab.orig) {
+                  if(!item.b.craft) continue;
+                  const nr=item.row+dRow;
+                  const nc=item.col+dCol+(Math.abs(item.row)%2!==Math.abs(seedOrigin.row)%2 ? (Math.abs(seedOrigin.row)%2?parityShift:0) : 0);
+                  const pt=latticeToXY(nc,nr);
+                  if(pt.x<24||pt.x>616||pt.y<24||pt.y>616 || existing.some(e=>e.craft.col===nc&&e.craft.row===nr)) {ok=false;break;}
+                  mapped.push({b:item.b,col:nc,row:nr,x:pt.x,y:pt.y});
+                }
+                if(ok && mapped.length) {
+                  let newBonds=0;
+                  const now=performance.now();
+                  for(const m of mapped) {
+                    m.b.craft={col:m.col,row:m.row,tx:m.x,ty:m.y,snapped:true};
+                    m.b.x=m.x;m.b.y=m.y;
+                    for(const e of existing) {
+                      if(Math.hypot(m.x-e.x,m.y-e.y)<=34) {
+                        newBonds++;
+                        snapGlows.push({ax:m.x,ay:m.y,bx:e.x,by:e.y,at:now});
+                      }
+                    }
+                  }
+                  if(newBonds) cue('multiSnap',mapped[0].x,Math.min(1,newBonds/5),newBonds);
+                  else cue('craftSnap',mapped[0].x,.45);
+                }
+              }
+            }
+            craftGrab=null;finger=null;return;
+          }
+          finger=null;return;
+        }
         if(mode==='chain') {
-          if(!cancel && !closed && canClose()) {closeLoop();return;}
+          if(!cancel && !grab && canClose()) {closeLoop();return;}
           if(!cancel && grab?.stretch) {
-            const limit=Math.max(1,Math.min(155,chain.length*4));
+            const arr=grab.beads||chain;
+            const limit=Math.max(1,Math.min(155,arr.length*4));
             const pull=Math.hypot(grab.dx,grab.dy);
-            if(pull>9) cue('loopSpring',chain[grab.slot].x,polish?Math.min(1,pull/limit):pull/155,undefined,chain.length/70);
+            if(pull>9) cue('loopSpring',arr[grab.slot].x,polish?Math.min(1,pull/limit):pull/155,undefined,arr.length/70);
             if(reduced.matches || pull<1) deform(grab,640);
             else rebound={...grab,start:performance.now()};
             finger=grab=null;return;
           }
           if(!cancel && grab?.moved) {grab=null;finger=null;return;}
-          if(closed) loopHint(false);
-          closed=false;grab=rebound=null;
+          if(grab?.loop) {
+            const lp=grab.loop;grab=null;finger=null;
+            if(!cancel) scatterLoop(lp);
+            return;
+          }
+          if(closed && !polish) loopHint(false);
+          if(!polish) closed=false;
+          grab=rebound=null;
           if(chain.length && !cancel) {
             cue('unlinkBeads',chain[0].x,chain.length/70);
             if(polish) {settleBudget=Math.min(7,3+Math.floor(chain.length/8));lastSettle=performance.now()+110;}
@@ -465,15 +1226,41 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
         const dt=Math.max(.001,Math.min(.033,(now-previous)/1000));previous=now;
         wash('#303954','#151c32');
         let moving=false;
+        if(mode==='craft' && finger && !craftGrab?.moved) {
+          // Subtle 60-degree geometric lattice dots around finger
+          const rA=Math.round((finger.y-320)/GH);
+          c.save();c.fillStyle='#9ff8ee3a';
+          for(let row=rA-4;row<=rA+4;row++) {
+            const cA=Math.round((finger.x-320)/GS);
+            for(let col=cA-4;col<=cA+4;col++) {
+              const pt=latticeToXY(col,row);
+              if(pt.x<28||pt.x>612||pt.y<28||pt.y>612||Math.hypot(pt.x-finger.x,pt.y-finger.y)>128) continue;
+              c.beginPath();c.arc(pt.x,pt.y,2.1,0,Math.PI*2);c.fill();
+            }
+          }
+          c.restore();
+        }
         if(finger) {
           const reach=c.createRadialGradient(finger.x,finger.y,0,finger.x,finger.y,125);
-          reach.addColorStop(0,mode==='repel'?'#ff916d9e':'#86fff577');reach.addColorStop(1,'#75afff00');
+          reach.addColorStop(0,mode==='repel'?'#ff916d9e':(craftGrab?.peel?'#ffb28488':'#86fff577'));reach.addColorStop(1,'#75afff00');
           disk(finger.x,finger.y,125,reach);
           if(mode==='repel') {
             ring(finger.x,finger.y,40,'#ffcca377',3);
             ring(finger.x,finger.y,88,'#ffcca343',2);
           }
-          if(mode==='chain' && !closed) link(now,dt);
+          if(mode==='chain' && (!closed || (polish && !grab && trail.length))) link(now,dt);
+        }
+        if(craftGrab && !craftGrab.moved && !craftGrab.peel && now-craftGrab.start>=240) {
+          craftGrab.peel=true;craftGrab.peelDist=0;
+          cue('loopLock',craftGrab.head.x,.5);
+        }
+        if(craftGrab?.peel && craftGrab.comp.length) {
+          const anchor=craftGrab.comp[0];
+          ring(anchor.x,anchor.y,22,'#ffdf90',4.5);
+          if(finger) {
+            c.save();c.strokeStyle='#ffb478aa';c.lineWidth=2.5;
+            c.beginPath();c.moveTo(anchor.x,anchor.y);c.lineTo(finger.x,finger.y);c.stroke();c.restore();
+          }
         }
         if(rebound) {
           const elapsed=now-rebound.start;
@@ -482,10 +1269,12 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
         }
         if(grab && !grab.moved && !grab.stretch && now-grab.start>=350) {
           grab.stretch=true;grab.lockedAt=now;grab.lastTension=0;grab.lastStretchCue=-Infinity;
-          if(polish) cue('loopLock',chain[grab.slot].x,chain.length/70);
+          const arr=grab.beads||chain;
+          if(polish) cue('loopLock',arr[grab.slot].x,arr.length/70);
         }
         if(grab?.stretch) {
-          const q=chain[grab.slot];
+          const arr=grab.beads||chain;
+          const q=arr[grab.slot];
           ring(q.x,q.y,23,'#ffdf90',5);
           if(polish && !reduced.matches) {
             if(grab.lockedAt) {
@@ -495,12 +1284,11 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
                 ring(q.x,q.y,23+28*lt,'rgba(255,235,168,'+(0.85*(1-lt))+')',3*(1-lt)+1);
               }
             }
-            const limit=Math.max(1,Math.min(155,chain.length*4));
+            const limit=Math.max(1,Math.min(155,arr.length*4));
             const ten=Math.min(1,Math.hypot(grab.dx,grab.dy)/limit);
-            if(ten>.06 && chain.length>=3) {
-              // Delicate magnetic field arcs connecting the pulled bead to its neighbors.
-              const prev=chain[(grab.slot-1+chain.length)%chain.length];
-              const next=chain[(grab.slot+1)%chain.length];
+            if(ten>.06 && arr.length>=3) {
+              const prev=arr[(grab.slot-1+arr.length)%arr.length];
+              const next=arr[(grab.slot+1)%arr.length];
               const arcHue=170-ten*135;
               c.save();c.strokeStyle='hsl('+arcHue+' 100% 80% / '+(0.28+ten*0.48)+')';
               c.lineWidth=1.6+ten*1.8;
@@ -514,30 +1302,56 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
             }
           }
         }
-        if(chain.length) paintChain();
+        if(chain.length || (polish && loops.length)) paintChain();
+        if(mode==='craft') {
+          // Draw geometric bonds between adjacent snapped beads
+          const bonded=beads.filter(b=>b.craft);
+          c.save();c.lineCap='round';c.lineWidth=5;c.strokeStyle='#9cf9ef88';
+          c.beginPath();
+          for(let i=0;i<bonded.length;i++) for(let j=i+1;j<bonded.length;j++) {
+            if(Math.hypot(bonded[i].x-bonded[j].x,bonded[i].y-bonded[j].y)<=34) {
+              c.moveTo(bonded[i].x,bonded[i].y);c.lineTo(bonded[j].x,bonded[j].y);
+            }
+          }
+          c.stroke();c.restore();
+        }
+        while(snapGlows.length && now-snapGlows[0].at>360) snapGlows.shift();
+        for(const sg of snapGlows) {
+          const t=(now-sg.at)/360;moving=true;
+          c.save();c.strokeStyle='rgba(255,245,185,'+(0.95*(1-t))+')';c.lineWidth=6*(1-t)+1.5;
+          c.beginPath();c.moveTo(sg.ax,sg.ay);c.lineTo(sg.bx,sg.by);c.stroke();c.restore();
+        }
         for(const b of beads) {
-          if(b.slot!==undefined) {
+          if(b.craft) {
+            if(!craftGrab?.moved || !craftGrab.comp.includes(b)) {
+              const follow=reduced.matches?1:1-Math.exp(-26*dt);
+              b.x+=(b.craft.tx-b.x)*follow;b.y+=(b.craft.ty-b.y)*follow;
+              if(Math.hypot(b.craft.tx-b.x,b.craft.ty-b.y)>.6) moving=true;
+            }
+          } else if(b.slot!==undefined && b.loopId===undefined) {
             if(mode==='chain') continue;
             const a=b.slot*2.39996,r=15*Math.sqrt(b.slot);
             const dx=finger.x+Math.cos(a)*r-b.x,dy=finger.y+Math.sin(a)*r-b.y;
-            const follow=reduced.matches?1:1-Math.exp(-19*dt);
+            const follow=reduced.matches?1:1-Math.exp(-(b.pullRate||19)*dt);
             b.x+=dx*follow;b.y+=dy*follow;
-            if(!b.clicked && Math.hypot(dx,dy)<24 && now-last>28) {
-              b.clicked=true;cue('clickBead',b.x,b.slot/70);last=now;
+            const gap=polish?19:28;
+            if(!b.clicked && Math.hypot(dx,dy)<24 && now-last>gap) {
+              b.clicked=true;last=now;
+              cue(polish?'gatherChain':'clickBead',b.x,b.slot/70);
             }
-          } else {
+          } else if(b.loopId===undefined) {
             b.x+=b.vx*dt;b.y+=b.vy*dt;
             const damping=Math.exp(-(reduced.matches?18:4.1)*dt);
             b.vx*=damping;b.vy*=damping;
             if(Math.hypot(b.vx,b.vy)>2) moving=true;
           }
         }
-        // Resolve contacts on release so the last gathered cluster stays playable.
+        // Resolve contacts on release so gathered/scattered clusters stay crisp.
         for(let i=0;i<beads.length;i++) {
           const b=beads[i];
-          if(b.slot===undefined) for(let j=0;j<i;j++) {
+          if(b.slot===undefined && b.loopId===undefined && !b.craft) for(let j=0;j<i;j++) {
             const q=beads[j],dx=b.x-q.x,dy=b.y-q.y,d=Math.hypot(dx,dy);
-            if(q.slot!==undefined || d>=27 || !d) continue;
+            if(q.slot!==undefined || q.loopId!==undefined || q.craft || d>=27 || !d) continue;
             if(mode==='repel') {
               const relative=((b.vx-q.vx)*dx+(b.vy-q.vy)*dy)/d;
               if(relative<0) {
@@ -552,26 +1366,36 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
             const k=(27-d)/d*.5;
             b.x+=dx*k;b.y+=dy*k;q.x-=dx*k;q.y-=dy*k;
           }
-          if(b.x<15 || b.x>625 || b.y<15 || b.y>625) strike(b,now);
-          if(b.x<15 || b.x>625) b.vx*=-.55;
-          if(b.y<15 || b.y>625) b.vy*=-.55;
-          b.x=Math.min(625,Math.max(15,b.x));b.y=Math.min(625,Math.max(15,b.y));
+          if(b.loopId===undefined && !b.craft) {
+            if(b.x<15 || b.x>625 || b.y<15 || b.y>625) strike(b,now);
+            if(b.x<15 || b.x>625) b.vx*=-.55;
+            if(b.y<15 || b.y>625) b.vy*=-.55;
+            b.x=Math.min(625,Math.max(15,b.x));b.y=Math.min(625,Math.max(15,b.y));
+          }
         }
-        // Draw attached beads last, including when the path doubles back.
-        const ordered=chain.length ? beads.filter(b=>b.slot===undefined).concat(chain) : beads;
-        const cwAge=polish && closed && closeWave && !reduced.matches ? (now-closeWave)/380 : 2;
-        if(cwAge<1) moving=true;
-        for(const b of ordered) {
-          if(chain.length && b.slot===undefined) c.globalAlpha=.68;
-          if(mode==='chain' && b.slot!==undefined) {
+        // Draw attached/bonded beads last.
+        const activeList=mode==='craft'
+          ? beads.filter(b=>!b.craft).concat(beads.filter(b=>b.craft))
+          : (polish ? beads.filter(b=>b.slot===undefined&&b.loopId===undefined).concat(loops.flatMap(l=>l.beads),chain)
+                    : (chain.length ? beads.filter(b=>b.slot===undefined).concat(chain) : beads));
+        for(const b of activeList) {
+          if(((mode==='chain'&&(chain.length||loops.length)) || (mode==='craft'&&beads.some(q=>q.craft))) && b.slot===undefined && b.loopId===undefined && !b.craft) c.globalAlpha=.68;
+          if(mode==='craft' && b.craft) {
+            ring(b.x,b.y,17,craftGrab?.comp.includes(b)?'#ffefad':'#9cf9ef',2.8);
+          } else if(mode==='chain' && (b.slot!==undefined || b.loopId!==undefined)) {
             let glow='#adfff1', gw=3;
+            const ownerLoop=polish && b.loopId ? loops.find(l=>l.id===b.loopId) : null;
+            const waveAt=ownerLoop ? ownerLoop.closeWave : closeWave;
+            const arrLen=ownerLoop ? ownerLoop.beads.length : chain.length;
+            const cwAge=polish && waveAt && !reduced.matches ? (now-waveAt)/380 : 2;
             if(cwAge<1) {
-              const phase=Math.abs(((b.slot/Math.max(1,chain.length))-cwAge+1)%1);
+              moving=true;
+              const phase=Math.abs(((b.slot/Math.max(1,arrLen))-cwAge+1)%1);
               if(phase<.16) {glow='#ffffff';gw=4.8;}
             }
-            if(polish && rebound && !reduced.matches) {
+            if(polish && rebound && (!ownerLoop || rebound.loop===ownerLoop) && !reduced.matches) {
               const gap=Math.abs(b.slot-rebound.slot);
-              const dist=Math.min(gap,chain.length-gap);
+              const dist=Math.min(gap,arrLen-gap);
               const wt=(now-rebound.start)-dist*9;
               if(wt>0 && wt<150) {glow='rgba(255,244,188,'+(0.92-wt/180)+')';gw=4.5;}
             }
@@ -582,14 +1406,13 @@ window.makeTrayToy = function(kind, c, cue, hint, reduced, loopHint, initialPoli
           g.addColorStop(.59,'hsl('+b.hue+' 47% 41%)');g.addColorStop(.82,'#101828');g.addColorStop(1,'#ccf1ff');
           disk(b.x,b.y+4,15,'#0005');disk(b.x,b.y,15,g);
           if(polish) {
-            // Sharp metallic specular pinpoint + subtle bottom rim reflection.
             disk(b.x-5,b.y-6,3.2,'#ffffffdd');
             c.beginPath();c.arc(b.x,b.y,12,.35,1.45);
             c.strokeStyle='#b8f3ff55';c.lineWidth=1.8;c.stroke();
           }
           c.globalAlpha=1;
         }
-        return !!finger || !!rebound || moving;
+        return !!finger || !!rebound || !!craftGrab || moving;
       }
     };
   }

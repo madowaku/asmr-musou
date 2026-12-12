@@ -8,7 +8,7 @@
 (function (L) {
   'use strict';
   const C = L.combat;
-  let noise = null, bus = null, highShelf = null, bound = null;
+  let noise = null, bus = null, magBus = null, highShelf = null, bound = null;
 
   function getContext() {
     const c = C.sfxContext || (L.audio && L.audio.context);
@@ -17,9 +17,20 @@
       bound = c;
       balloonNext=0;
       iceThawNext=0; iceThawBurst=0; iceFissureLast=0; iceFissureBurst=0;
+      honeyCascadeNext=0; honeyBurst=0; velcroNext=0; velcroBurst=0;
       lastTray = -Infinity;
       bus = c.createGain();
       bus.gain.value = 0.56;
+      // Magnet mobile-speaker presence chain: trims low mud, lifts metallic transient grain cleanly.
+      magBus = c.createGain();
+      magBus.gain.value = 1;
+      const magHP = c.createBiquadFilter();
+      magHP.type = 'highpass'; magHP.frequency.value = 430; magHP.Q.value = 0.7;
+      const magPres = c.createBiquadFilter();
+      magPres.type = 'peaking'; magPres.frequency.value = 3350; magPres.Q.value = 1.15; magPres.gain.value = 3.8;
+      const magBoost = c.createGain();
+      magBoost.gain.value = 2.05;
+      magBus.connect(magHP).connect(magPres).connect(magBoost).connect(bus);
       // Gentle high-shelf to prevent ear fatigue during high-density swarms
       highShelf = c.createBiquadFilter();
       highShelf.type = 'highshelf';
@@ -43,21 +54,21 @@
   const panFor = x => Math.max(-0.55, Math.min(0.55, (((x ?? 360) - 360) / 360) * 0.55));
   const scaleGain = () => C.sfxGain ?? 0.75;
 
-  function route(c, node, x) {
+  function route(c, node, x, dest = bus) {
     const g = c.createGain();
     g.gain.value = 0;
     if (c.createStereoPanner) {
       const p = c.createStereoPanner();
       p.pan.value = panFor(x);
-      node.connect(g).connect(p).connect(bus);
+      node.connect(g).connect(p).connect(dest);
     } else {
-      node.connect(g).connect(bus);
+      node.connect(g).connect(dest);
     }
     return g;
   }
 
-  function nz(c, t, dur, f0, f1, q, gain, x, attack = 0.003) {
-    gain *= scaleGain();
+  function nz(c, t, dur, f0, f1, q, gain, x, attack = 0.003, dest = bus, volume = scaleGain()) {
+    gain *= volume;
     if (gain <= 0.0001) return;
     const s = c.createBufferSource();
     s.buffer = noise;
@@ -67,7 +78,7 @@
     f.frequency.setValueAtTime(Math.max(80, f0), t);
     f.frequency.exponentialRampToValueAtTime(Math.max(80, f1), t + dur);
     s.connect(f);
-    const g = route(c, f, x);
+    const g = route(c, f, x, dest);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(gain, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
@@ -75,14 +86,14 @@
     s.stop(t + dur + 0.02);
   }
 
-  function tone(c, t, dur, f0, f1, gain, x, type = 'sine', attack = 0.005, volume = scaleGain(), glide = dur) {
+  function tone(c, t, dur, f0, f1, gain, x, type = 'sine', attack = 0.005, volume = scaleGain(), glide = dur, dest = bus) {
     gain *= volume;
     if (gain <= 0.0001) return;
     const o = c.createOscillator();
     o.type = type;
     o.frequency.setValueAtTime(Math.max(35, f0), t);
     o.frequency.exponentialRampToValueAtTime(Math.max(35, f1), t + glide);
-    const g = route(c, o, x);
+    const g = route(c, o, x, dest);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(gain, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
@@ -136,8 +147,9 @@
   };
   let balloonNext=0;
   let iceThawNext=0, iceThawBurst=0, iceFissureLast=0, iceFissureBurst=0;
+  let honeyCascadeNext=0, honeyBurst=0, velcroNext=0, velcroBurst=0;
   let lastTray = -Infinity, take = 0;
-  function texture(c, name, time, x, gain, speed, index=take, volume=scaleGain()) {
+  function texture(c, name, time, x, gain, speed, index=take, volume=scaleGain(), dest=bus) {
     const pcm = L.audio.materialTake?.('synth_' + name, index);
     if (!pcm || volume <= 0) return;
     let buffer = buffers.get(pcm);
@@ -149,7 +161,7 @@
     const src = c.createBufferSource();
     src.buffer = buffer;
     src.playbackRate.value = speed;
-    route(c, src, x).gain.value = gain * volume;
+    route(c, src, x, dest).gain.value = gain * volume;
     src.start(time);
   }
 
@@ -171,8 +183,9 @@
     switch (kind) {
       case 'tray_after': {
         const h=at.adaptive?at.amount:.45;
+        const dest=at.speaker && magBus ? magBus : bus;
         take++;
-        const play=(name,delay,gain,rate)=>texture(c,name,t+delay,x,gain,rate,take,at.volume);
+        const play=(name,delay,gain,rate)=>texture(c,name,t+delay,x,gain,rate,take,at.volume,dest);
         switch(at.action) {
           case 'peel':
             play('wax_peel',0,.48,.74+.53*h);
@@ -180,97 +193,282 @@
           case 'lift':
             play('wax_snap',0,.42,.89+.22*h);
             play('bari_soft',.037,.22,1.16);break;
+          case 'waxPeel': {
+            const p=at.hue||0, rate=(.78+.46*h+.14*p);
+            if(L.audio.materialTake?.('synth_tactile_waxpeel',0)) {
+              play('tactile_waxpeel',0,.36+.08*h,rate);
+              play('wax_peel',.008,.18*(1-.3*h),.82+.32*h);
+              if(h<.45) play('bari_micro',.018,.12,.86+.25*h);
+            } else {
+              play('wax_peel',0,.40,.76+.48*h);
+              play('bari_micro',.012,.15,.85+.35*h);
+            }
+            break;
+          }
+          case 'waxTear': {
+            if(L.audio.materialTake?.('synth_tactile_waxtear',0)) {
+              play('tactile_waxtear',0,.40,.96+.24*h);
+              play('wax_snap',.007,.27,1.08+.18*h);
+              play('bari_break',.018,.15,1.15);
+            } else {
+              play('wax_snap',0,.42,1.08);
+              play('bari_break',.015,.19,1.15);
+            }
+            break;
+          }
+          case 'waxLift': {
+            if(L.audio.materialTake?.('synth_tactile_waxpeel',0)) {
+              play('tactile_waxpeel',0,.32,1.18+.16*h);
+              play('wax_snap',.012,.25,.94+.2*h);
+              play('bari_soft',.042,.15,1.12);
+            } else {
+              play('wax_snap',0,.36,.92+.2*h);
+              play('bari_soft',.037,.19,1.16);
+            }
+            break;
+          }
           case 'honeyPop':
             play('bubble_pop',0,.42,.67+.26*h);
             play('jelly_cut',.019,.31,.69+.17*h);
             play('beadslime_stretch',.043,.32,.81);break;
+          case 'honeyCreak': {
+            if(L.audio.materialTake?.('synth_tactile_comb',0)) {
+              play('tactile_comb',0,.14,.76+.14*h);
+              play('bari_soft',.010,.11,.82);
+            } else {
+              play('bari_soft',0,.15,.80);
+            }
+            break;
+          }
+          case 'honeyOoze': {
+            if(L.audio.materialTake?.('synth_tactile_ooze',0)) {
+              play('tactile_ooze',0,.32,.76+.22*h);
+              play('jelly_cut',.018,.17,.68+.15*h);
+              play('beadslime_stretch',.048,.18,.78);
+            } else {
+              play('bubble_pop',0,.26,.64+.2*h);
+              play('beadslime_stretch',.035,.22,.78);
+            }
+            break;
+          }
+          case 'honeyCascade': {
+            const inBurst=t<honeyCascadeNext+.09;
+            honeyBurst=inBurst?Math.min(7,honeyBurst+1):0;
+            const start=Math.min(t+.075,Math.max(t,honeyCascadeNext));
+            honeyCascadeNext=start+.022;
+            const damp=1/Math.sqrt(1+.44*honeyBurst);
+            const step=at.hue||0;
+            const rate=.96+.26*h+step*.03;
+            if(L.audio.materialTake?.('synth_tactile_comb',0)) {
+              texture(c,'tactile_comb',start,x,.29*damp,rate,take,at.volume,dest);
+              texture(c,'bubble_pop',start+.008,x,.17*damp,.84+.22*h,take+1,at.volume,dest);
+              if(honeyBurst%2===0) texture(c,'tactile_ooze',start+.032,x,.13*damp,.98,take+2,at.volume,dest);
+            } else {
+              texture(c,'bubble_pop',start,x,.27*damp,.76+.26*h,take,at.volume,dest);
+              texture(c,'jelly_cut',start+.014,x,.17*damp,.82+.18*h,take+1,at.volume,dest);
+            }
+            break;
+          }
           case 'honeyLift':
-            play('bari_air',0,.22,.79);play('sponge_drip',.088,.46,.74);break;
+            if(at.polished && L.audio.materialTake?.('synth_tactile_ooze',0)) {
+              play('tactile_ooze',0,.20,.86);
+              play('tactile_drop',.075,.30,.86);
+            } else {
+              play('bari_air',0,.22,.79);play('sponge_drip',.088,.46,.74);
+            }
+            break;
+          case 'velcroHook': {
+            if(!at.polished) {
+              nz(c,t,.045,1800,3200,2.2,.24,x,.002,dest,at.volume);
+              play('bari_micro',.004,.16,1.18+.22*h);break;
+            }
+            const jitter=((take%5)-2)*.032;
+            if(L.audio.materialTake?.('synth_tactile_vhook',0)) {
+              play('tactile_vhook',0,.44,.94+.32*h+jitter);
+              play('bari_micro',.005,.14,1.22+.18*h);
+            } else {
+              play('bari_micro',0,.34,1.15+.25*h);
+            }
+            break;
+          }
+          case 'velcroRip': {
+            if(!at.polished) {
+              nz(c,t,.14,1400,4200,1.4,.34,x,.004,dest,at.volume);
+              play('wax_peel',.010,.30,1.12+.25*h);break;
+            }
+            const inBurst=t<velcroNext+.09;
+            velcroBurst=inBurst?Math.min(6,velcroBurst+1):0;
+            const start=Math.min(t+.06,Math.max(t,velcroNext));
+            velcroNext=start+.030;
+            const damp=1/Math.sqrt(1+.36*velcroBurst);
+            const rate=.92+.28*h+((take%3)-1)*.03;
+            if(L.audio.materialTake?.('synth_tactile_vrip',0)) {
+              texture(c,'tactile_vrip',start,x,.52*damp,rate,take,at.volume,dest);
+              texture(c,'tactile_vhook',start+.014,x-24,.28*damp,rate*1.08,take+1,at.volume,dest);
+              texture(c,'tactile_vhook',start+.032,x+24,.24*damp,rate*1.16,take+2,at.volume,dest);
+            } else {
+              texture(c,'wax_peel',start,x,.42*damp,rate,take,at.volume,dest);
+            }
+            break;
+          }
+          case 'velcroPress': {
+            if(!at.polished) {
+              play('sponge_press',0,.38,.86+.15*h);break;
+            }
+            if(L.audio.materialTake?.('synth_tactile_fabric',0)) {
+              play('tactile_fabric',0,.44,.88+.18*h);
+              play('tactile_vhook',.012,.20,.68+.12*h);
+              play('sponge_press',.018,.22,.84);
+            } else {
+              play('sponge_press',0,.38,.86+.15*h);
+            }
+            break;
+          }
           case 'linkBead': {
             const note=[523,587,659,784,880][Math.round(at.amount*69)%5];
-            play('beadslime_plink',0,at.polished?.24:.39,1.15-.31*h);
-            if(at.polished && L.audio.materialTake?.('synth_tactile_micro',0)) {
-              play('tactile_micro',0,.19,1.08+.18*h);
-              play('tactile_latch',.004,.12,1.22-.18*h);
+            play('beadslime_plink',0,at.polished?.20:.39,1.15-.31*h);
+            if(at.polished && L.audio.materialTake?.('synth_tactile_magclick',0)) {
+              play('tactile_magclick',0,.23,1.06+.20*h);
+              play('tactile_latch',.004,.11,1.22-.18*h);
             } else {
               play('soap_clack',.005,.26,.93);
             }
-            tone(c,t,.094,note*1.12,note,.034,x,'sine',.002,at.volume,.012);break;
+            tone(c,t,.094,note*1.12,note,.030,x,'sine',.002,at.volume,.012,dest);break;
+          }
+          case 'gatherChain': {
+            const rate=.96+.36*h+((take%4)*.025);
+            if(L.audio.materialTake?.('synth_tactile_magclick',0)) {
+              play('tactile_magclick',0,.24,rate);
+              play('tactile_micro',.004,.13,rate*1.08);
+            } else {
+              play('beadslime_plink',0,.30,1.06-.24*h);
+              play('soap_clack',.004,.22,.92);
+            }
+            tone(c,t,.068,1180-260*h,1040-240*h,.022,x,'sine',.002,at.volume,.03,dest);
+            break;
+          }
+          case 'craftSnap': {
+            if(L.audio.materialTake?.('synth_tactile_magclick',0)) {
+              play('tactile_magclick',0,.27,1.04+.26*h);
+              play('tactile_latch',.004,.13,1.18+.15*h);
+            } else {
+              play('beadslime_plink',0,.26,1.08+.22*h);
+            }
+            const note=[587,659,784,880,1046][take%5];
+            tone(c,t,.075,note*1.08,note,.020,x,'sine',.002,at.volume,.015,dest);
+            break;
+          }
+          case 'multiSnap': {
+            const k=Math.min(4,Math.max(1,at.hue||2));
+            for(let i=0;i<k;i++) {
+              const when=t+i*.024;
+              const px=x+(i-(k-1)/2)*22;
+              if(L.audio.materialTake?.('synth_tactile_magclick',0)) {
+                texture(c,'tactile_magclick',when,px,.28/(1+i*.15),1.05+i*.08,take+i,at.volume,dest);
+                if(i===0) texture(c,'tactile_latch',when+.004,px,.22,1.16,take,at.volume,dest);
+              } else {
+                texture(c,'beadslime_plink',when,px,.26/(1+i*.15),1.08+i*.08,take+i,at.volume,dest);
+              }
+              tone(c,when,.09,660*(1+i*.12),740*(1+i*.12),.020/(1+i*.2),px,'sine',.002,at.volume,.018,dest);
+            }
+            break;
+          }
+          case 'groupSnap': {
+            if(L.audio.materialTake?.('synth_tactile_latch',0)) {
+              play('tactile_latch',0,.30,1.12);
+              play('tactile_magclick',.014,.25,1.08);
+              play('tactile_metal',.032,.16,1.18);
+            } else {
+              play('beadslime_plink',0,.32,1.15);
+              play('soap_clack',.016,.24,1.1);
+            }
+            tone(c,t,.14,523,784,.026,x,'sine',.002,at.volume,.04,dest);
+            break;
+          }
+          case 'unlinkOne': {
+            if(L.audio.materialTake?.('synth_tactile_magclick',0)) {
+              play('tactile_magclick',0,.26,1.22-.22*h);
+              play('tactile_micro',.005,.15,1.26);
+            } else {
+              play('beadslime_plink',0,.25,1.24-.2*h);
+            }
+            tone(c,t,.058,1320-260*h,980-180*h,.018,x,'sine',.002,at.volume,.02,dest);
+            break;
           }
           case 'loopClose':
-            play('beadslime_plink',0,at.polished?.26:.42,1.18-.34*h);
+            play('beadslime_plink',0,at.polished?.22:.42,1.18-.34*h);
             if(at.polished && L.audio.materialTake?.('synth_tactile_latch',0)) {
-              play('tactile_latch',0,.25,1.12);
-              play('tactile_metal',.018,.13,1.16);
+              play('tactile_latch',0,.24,1.12);
+              play('tactile_magclick',.012,.22,1.06);
+              play('tactile_metal',.022,.12,1.16);
             }
-            [523,659,784].forEach((hz,i)=>tone(c,t+i*.046,.23,hz*1.04,hz,.032,x,'sine',.003,at.volume,.014));
+            [523,659,784].forEach((hz,i)=>tone(c,t+i*.046,.23,hz*1.04,hz,.028,x,'sine',.003,at.volume,.014,dest));
             break;
           case 'loopLock': {
             if(L.audio.materialTake?.('synth_tactile_latch',0)) {
-              play('tactile_latch',0,.27,1.22);
-              play('tactile_micro',.005,.19,1.14);
+              play('tactile_latch',0,.25,1.22);
+              play('tactile_magclick',.004,.22,1.14);
             } else {
               play('beadslime_plink',0,.28,1.16);
               play('soap_clack',.004,.22,1.18);
             }
-            tone(c,t,.058,860,1140,.020,x,'sine',.002,at.volume,.018);
+            tone(c,t,.058,860,1140,.018,x,'sine',.002,at.volume,.018,dest);
             break;
           }
           case 'loopStretch': {
             const pullDir=at.sweep<0?-1:1;
             const rate=(pullDir>0?.94:.86)+.42*h;
-            if(L.audio.materialTake?.('synth_tactile_micro',0)) {
-              play('tactile_micro',0,.17+.09*h,rate*1.06);
-              play('tactile_latch',.003,.09+.07*h,1.05+.32*h);
+            if(L.audio.materialTake?.('synth_tactile_magclick',0)) {
+              play('tactile_magclick',0,.18+.10*h,rate*1.08);
+              play('tactile_micro',.003,.11+.07*h,1.06+.30*h);
             } else {
               play('beadslime_plink',0,.21+.09*h,rate);
               play('bari_micro',.004,.11+.06*h,1.08+.26*h);
             }
-            tone(c,t,.034,540+460*h,510+480*h,.012+.007*h,x,'sine',.002,at.volume,.014);
+            tone(c,t,.034,540+460*h,510+480*h,.010+.006*h,x,'sine',.002,at.volume,.014,dest);
             break;
           }
           case 'loopSpring': {
             if(!at.polished) {
               const hz=392+196*h;
               play('beadslime_plink',0,.33,1.05+.2*h);
-              tone(c,t,.24,hz*1.48,hz,.038,x,'sine',.002,at.volume,.016);
-              tone(c,t+.083,.19,hz*1.34,hz*1.5,.021,x,'sine',.004,at.volume,.012);
+              tone(c,t,.24,hz*1.48,hz,.038,x,'sine',.002,at.volume,.016,dest);
+              tone(c,t+.083,.19,hz*1.34,hz*1.5,.021,x,'sine',.004,at.volume,.012,dest);
               break;
             }
-            const hasReal=!!L.audio.materialTake?.('synth_tactile_metal',0);
+            const hasReal=!!L.audio.materialTake?.('synth_tactile_magclick',0);
             const hz=370+230*h;
             const ripples=Math.min(7,Math.max(3,Math.round(3+h*4)));
             if(hasReal) {
-              play('tactile_latch',0,.25+.08*h,1.04+.26*h);
-              play('tactile_metal',.006,.18+.06*h,1.02+.22*h);
+              play('tactile_latch',0,.24+.08*h,1.04+.26*h);
+              play('tactile_magclick',.005,.20+.07*h,1.04+.24*h);
             } else {
               play('beadslime_plink',0,.31+.08*h,1.02+.26*h);
               play('soap_clack',.004,.20+.07*h,1.04+.18*h);
             }
-            tone(c,t,.21,hz*1.46,hz,.026+.008*h,x,'sine',.002,at.volume,.016);
+            tone(c,t,.21,hz*1.46,hz,.022+.008*h,x,'sine',.002,at.volume,.016,dest);
             for(let i=1;i<=ripples;i++) {
               const dt=.026*i+.0055*i*i;
               const decay=Math.exp(-i*.34);
               const px=x+(i%2?1:-1)*i*34;
               const rRate=1.18+.18*h-i*.05;
-              const clip=hasReal?(i%2?'tactile_micro':'tactile_metal'):(i%2?'beadslime_plink':'grain_beadslime');
-              texture(c,clip,t+dt,px,(.18+.07*h)*decay,rRate,take+i,at.volume);
-              tone(c,t+dt,.068,hz*(1.12+i*.06),hz*(1.05+i*.04),.011*decay,px,'sine',.002,at.volume,.014);
+              const clip=hasReal?(i%2?'tactile_magclick':'tactile_metal'):(i%2?'beadslime_plink':'grain_beadslime');
+              texture(c,clip,t+dt,px,(.19+.07*h)*decay,rRate,take+i,at.volume,dest);
+              tone(c,t+dt,.068,hz*(1.12+i*.06),hz*(1.05+i*.04),.009*decay,px,'sine',.002,at.volume,.014,dest);
             }
-            // Delicate magnetic re-seating ticks as the loop settles back to rest.
             const settleAt=.17+ripples*.028;
-            texture(c,hasReal?'tactile_micro':'bari_micro',t+settleAt,x-28,.12*(.6+.4*h),1.22,take+9,at.volume);
-            texture(c,hasReal?'tactile_latch':'soap_clack',t+settleAt+.042,x+24,.09*(.6+.4*h),1.32,take+10,at.volume);
+            texture(c,hasReal?'tactile_magclick':'bari_micro',t+settleAt,x-28,.13*(.6+.4*h),1.22,take+9,at.volume,dest);
+            texture(c,hasReal?'tactile_latch':'soap_clack',t+settleAt+.042,x+24,.09*(.6+.4*h),1.32,take+10,at.volume,dest);
             break;
           }
           case 'loopRoll':
             if(!at.polished) {
               play('beadslime_plink',0,.26,.86+.25*h);play('soap_clack',.013,.16,.92);break;
             }
-            if(L.audio.materialTake?.('synth_tactile_micro',0)) {
-              play('tactile_micro',0,.13+.10*h,.86+.34*h+(take%4)*.025);
-              play('beadslime_plink',.006,.09+.06*h,.84+.26*h);
-              if(h>.42) play('tactile_metal',.011,.09*h,1.08+.2*h);
+            if(L.audio.materialTake?.('synth_tactile_magclick',0)) {
+              play('tactile_magclick',0,.14+.10*h,.86+.34*h+(take%4)*.025);
+              play('tactile_micro',.006,.09+.06*h,.90+.24*h);
+              if(h>.42) play('tactile_metal',.011,.08*h,1.08+.2*h);
             } else {
               play('beadslime_plink',0,.17+.13*h,.82+.32*h+(take%4)*.025);
               play('soap_clack',.010,.11+.09*h,.88+.24*h);
@@ -278,13 +476,13 @@
             break;
           case 'unlinkBeads': {
             const n=Math.min(9,2+Math.ceil(at.amount*18));
-            const scale=at.polished?.66:1;
+            const scale=at.polished?.58:1;
             for(let i=0;i<n;i++) texture(c,'grain_beadslime',t+.011*i+.002*i*i,
-              x+(i%2?1:-1)*i*29,(.43*scale)/(1+i*.16),1.23-.055*i,take+i,at.volume);
-            if(at.polished && L.audio.materialTake?.('synth_tactile_metal',0)) {
-              play('tactile_metal',0,.25,1.08);
-              play('tactile_metal',.032,.18,.94);
-              play('tactile_micro',.014,.15,1.25);
+              x+(i%2?1:-1)*i*29,(.43*scale)/(1+i*.16),1.23-.055*i,take+i,at.volume,dest);
+            if(at.polished && L.audio.materialTake?.('synth_tactile_magclick',0)) {
+              play('tactile_magclick',0,.24,1.12);
+              play('tactile_metal',.016,.20,1.06);
+              play('tactile_metal',.044,.15,.94);
             } else {
               play('soap_crumble',.017,.33*scale,.93);
             }
@@ -292,9 +490,9 @@
           }
           case 'beadSettle': {
             const s=.35+.65*h;
-            if(L.audio.materialTake?.('synth_tactile_metal',0)) {
-              play('tactile_metal',0,.16*s,1.06+.32*h+(take%3)*.04);
-              play('tactile_micro',.003,.12*s,1.12+.24*h);
+            if(L.audio.materialTake?.('synth_tactile_magclick',0)) {
+              play('tactile_magclick',0,.17*s,1.08+.30*h+(take%3)*.04);
+              play('tactile_metal',.005,.12*s,1.12+.22*h);
             } else {
               play('beadslime_plink',0,.15*s,1.02+.34*h+(take%3)*.04);
               play('soap_clack',.004,.11*s,1.12+.24*h);
@@ -305,16 +503,22 @@
             play('bari_air',0,.12+.14*h,.73+.46*h);
             play('bubble_pop',.005,.29+.15*h,.78+.31*h);break;
           case 'beadImpact':
-            play('beadslime_plink',0,.21+.26*h,.91+h*.41);
-            play('soap_clack',.003,.15+.18*h,1.07);break;
+            if(at.polished && L.audio.materialTake?.('synth_tactile_magclick',0)) {
+              play('tactile_magclick',0,.18+.22*h,.94+h*.40);
+              play('tactile_metal',.003,.12+.14*h,1.08);
+            } else {
+              play('beadslime_plink',0,.21+.26*h,.91+h*.41);
+              play('soap_clack',.003,.15+.18*h,1.07);
+            }
+            break;
           case 'clickBead':
             play('beadslime_plink',0,.43,1.06-.28*h);
             play('soap_clack',.004,.31,.88+.05*(take%5));
-            tone(c,t,.076,1180-320*h,1050-320*h,.035,x,'sine',.002,at.volume);break;
+            tone(c,t,.076,1180-320*h,1050-320*h,.035,x,'sine',.002,at.volume,.076,dest);break;
           case 'releaseBeads':
             for(let i=0;i<Math.min(6,2+Math.ceil(h*5));i++) {
               texture(c,'grain_beadslime',t+.012*i+.005*i*i,x+(i%2?1:-1)*i*33,
-                .47/(1+.22*i),.88+.06*i,take+i,at.volume);
+                .47/(1+.22*i),.88+.06*i,take+i,at.volume,dest);
             }
             play('soap_crumble',.018,.31,1.26);break;
           case 'balloon': {

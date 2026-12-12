@@ -14,6 +14,7 @@
         {
           "frames": 73280,
           "sha256": "1535f42ca998488d32777d045b06c0efc8d8bc0f88210cf5f81227c9cc02fb57",
+          "takeIndex": 0,
           "offset24k": 3072,
           "frames24k": 5280,
           "filter": "highpass=f=260,lowpass=f=9500"
@@ -21,6 +22,7 @@
         {
           "frames": 118400,
           "sha256": "bdba579f5ad9163a3f82962586cd0f044431586456520650820b8c686c7514c6",
+          "takeIndex": 1,
           "offset24k": 4032,
           "frames24k": 5280,
           "filter": "highpass=f=260,lowpass=f=9500"
@@ -40,6 +42,7 @@
         {
           "frames": 33106,
           "sha256": "59540582c2b9d2039af4859ea9062e06c3c8133ce3f46070a0c58e9c6dd87b8d",
+          "takeIndex": 0,
           "offset24k": 0,
           "frames24k": 4320,
           "filter": "highpass=f=950,lowpass=f=10500"
@@ -59,6 +62,7 @@
         {
           "frames": 15040,
           "sha256": "00097634b546fa71b8684bde81fc95ed59c7e36bd14af29440bae59c929c3000",
+          "takeIndex": 0,
           "offset24k": 1392,
           "frames24k": 3840,
           "filter": "highpass=f=700,lowpass=f=10000"
@@ -78,6 +82,7 @@
         {
           "frames": 26884,
           "sha256": "4d8a0c3622ca175247381b20f1ec09cb7e957693650abe36081f3c82dfd6e2de",
+          "takeIndex": 0,
           "offset24k": 1272,
           "frames24k": 5040,
           "filter": "highpass=f=180,lowpass=f=7500"
@@ -85,6 +90,7 @@
         {
           "frames": 26244,
           "sha256": "0a9c5f14ce2ad05f0ec2673beec7c8e88dbda895d62369880a4e4a8c02731a35",
+          "takeIndex": 1,
           "offset24k": 1872,
           "frames24k": 5040,
           "filter": "highpass=f=180,lowpass=f=7500"
@@ -104,6 +110,7 @@
         {
           "frames": 5182,
           "sha256": "6566aadc945bfdd684178c650a4e1dbbd6692aa7ca6236beaf5873feec4637de",
+          "takeIndex": 0,
           "offset24k": 1632,
           "frames24k": 3120,
           "filter": "highpass=f=320,lowpass=f=10500"
@@ -111,6 +118,7 @@
         {
           "frames": 5204,
           "sha256": "84ab86d917072b0452af8093576a4fde9238171f50216c568e49661846b8cb75",
+          "takeIndex": 1,
           "offset24k": 552,
           "frames24k": 3120,
           "filter": "highpass=f=320,lowpass=f=10500"
@@ -130,6 +138,7 @@
         {
           "frames": 1657,
           "sha256": "39b1e2394a539037e35d99b3d8a803c0cc9d3af887a17028505e12f87aa6b457",
+          "takeIndex": 0,
           "offset24k": 0,
           "frames24k": 1105,
           "filter": "highpass=f=450,lowpass=f=10500"
@@ -149,12 +158,249 @@
         {
           "frames": 25537,
           "sha256": "27567b033031044c73eee64eea61dfc72ef8c3510d674bdffd6731302bcda58b",
+          "takeIndex": 0,
           "offset24k": 72,
           "frames24k": 4800,
           "filter": "highpass=f=500,lowpass=f=10500"
         }
       ],
       "key": "metal"
+    },
+    {
+      "file": "recipes/_recordings/isolated-mx-desktop-switch.ts",
+      "title": "Mouse click and double clicks.wav",
+      "author": "5ro4",
+      "url": "https://freesound.org/people/5ro4/sounds/609533/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-27",
+      "sampleRate": 44100,
+      "takes": [
+        {
+          "frames": 2426,
+          "sha256": "33551331cc2cbca6898af6211884eb7b5661e575c7956a1de901bcaaea0d690d",
+          "takeIndex": 0,
+          "offset24k": 0,
+          "frames24k": 1320,
+          "filter": "highpass=f=420,lowpass=f=11000"
+        },
+        {
+          "frames": 2426,
+          "sha256": "c1029ab81442871caaba02f2cedfe880b0816ab6d9bbf32c3b65669d82f3ae8b",
+          "takeIndex": 1,
+          "offset24k": 0,
+          "frames24k": 1320,
+          "filter": "highpass=f=420,lowpass=f=11000"
+        },
+        {
+          "frames": 2426,
+          "sha256": "80c2eca14340b8aa9f4e3a7916a01681335dc7d13aef1840baebb09706269e50",
+          "takeIndex": 2,
+          "offset24k": 0,
+          "frames24k": 1320,
+          "filter": "highpass=f=420,lowpass=f=11000"
+        }
+      ],
+      "key": "magclick"
+    },
+    {
+      "file": "recipes/_recordings/field-leaf-tear.ts",
+      "title": "Lettuce Ripping - Senn K6 SD 788T.WAV",
+      "author": "lunchmoney",
+      "url": "https://freesound.org/people/lunchmoney/sounds/382042/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 32000,
+      "takes": [
+        {
+          "frames": 20480,
+          "sha256": "4555fa4e2b3d9e7762226d0729d23be675645aa61eabbc40ed795d5ab4440468",
+          "takeIndex": 0,
+          "offset24k": 3912,
+          "frames24k": 3600,
+          "filter": "highpass=f=220,lowpass=f=8500"
+        },
+        {
+          "frames": 15680,
+          "sha256": "f6cf8014252d59e1a1ff16c707ddf629a38137a952134f8107e5e6edc41f40f7",
+          "takeIndex": 1,
+          "offset24k": 3072,
+          "frames24k": 3600,
+          "filter": "highpass=f=220,lowpass=f=8500"
+        }
+      ],
+      "key": "waxpeel"
+    },
+    {
+      "file": "recipes/_recordings/pull-weeds-by-hand.ts",
+      "title": "Bush weed grass cut rip tear",
+      "author": "LampEight",
+      "url": "https://freesound.org/people/LampEight/sounds/400640/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 32000,
+      "takes": [
+        {
+          "frames": 28800,
+          "sha256": "7c89137047857323ef550a1063dfe849f822bcc440bf9ba9c9fb25f7a1335a9a",
+          "takeIndex": 0,
+          "offset24k": 0,
+          "frames24k": 3840,
+          "filter": "highpass=f=300,lowpass=f=10000"
+        }
+      ],
+      "key": "waxtear"
+    },
+    {
+      "file": "recipes/_recordings/field-pepper-rip.ts",
+      "title": "Long Wet Pepper Crunch with Rip.wav",
+      "author": "minituffy",
+      "url": "https://freesound.org/people/minituffy/sounds/385965/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 32000,
+      "takes": [
+        {
+          "frames": 19520,
+          "sha256": "fd0f71d5686aa80734b7f4c0f474a5071221b166cd725a3f5ab6bbb1561865bf",
+          "takeIndex": 0,
+          "offset24k": 2112,
+          "frames24k": 3360,
+          "filter": "highpass=f=280,lowpass=f=8800"
+        },
+        {
+          "frames": 14400,
+          "sha256": "2e4bbbce4d5ffa0afc8945627f12a023b8afe27a2724bbc595458245bb0dd0dc",
+          "takeIndex": 1,
+          "offset24k": 312,
+          "frames24k": 3360,
+          "filter": "highpass=f=280,lowpass=f=8800"
+        }
+      ],
+      "key": "comb"
+    },
+    {
+      "file": "recipes/_recordings/stride-mud-suction.ts",
+      "title": "Squelch.flac",
+      "author": "billox30",
+      "url": "https://freesound.org/people/billox30/sounds/167927/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-24",
+      "sampleRate": 18000,
+      "takes": [
+        {
+          "frames": 4140,
+          "sha256": "4355128ac7ab01c6f753b72d746e6a7019c33ae6807b592259b45169e6eb9152",
+          "takeIndex": 0,
+          "offset24k": 1200,
+          "frames24k": 4320,
+          "filter": "highpass=f=160,lowpass=f=5800"
+        },
+        {
+          "frames": 4141,
+          "sha256": "305f05ffd7480c78a52bab03fb8475565df2cc498f19331979ebc28226d4c008",
+          "takeIndex": 1,
+          "offset24k": 1202,
+          "frames24k": 4320,
+          "filter": "highpass=f=160,lowpass=f=5800"
+        }
+      ],
+      "key": "ooze"
+    },
+    {
+      "file": "recipes/_recordings/backpack-zip-close.ts",
+      "title": "Light Fabric Rustling, Zipper Zipping.wav",
+      "author": "bmacphail",
+      "url": "https://freesound.org/people/bmacphail/sounds/569542/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 24000,
+      "takes": [
+        {
+          "frames": 14760,
+          "sha256": "cfbfe8b2f7b8b46dcf6b34e6414b6f79f42348f5bceae7942e4ad9c429832155",
+          "takeIndex": 0,
+          "offset24k": 3432,
+          "frames24k": 1560,
+          "filter": "highpass=f=520,lowpass=f=11200"
+        },
+        {
+          "frames": 11640,
+          "sha256": "c839af2c2b00abc4a2b62859a3b50c3465e824e96114de5bf70910dc539d9c8b",
+          "takeIndex": 1,
+          "offset24k": 5472,
+          "frames24k": 1560,
+          "filter": "highpass=f=520,lowpass=f=11200"
+        }
+      ],
+      "key": "vhook"
+    },
+    {
+      "file": "recipes/_recordings/pull-weeds-by-hand.ts",
+      "title": "Bush weed grass cut rip tear",
+      "author": "LampEight",
+      "url": "https://freesound.org/people/LampEight/sounds/400640/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 32000,
+      "takes": [
+        {
+          "frames": 23650,
+          "sha256": "868347b64e05889ad88e27c1b6046707acc387c223eee4ccd9c6c8e8fb929088",
+          "takeIndex": 1,
+          "offset24k": 2112,
+          "frames24k": 1560,
+          "filter": "highpass=f=520,lowpass=f=11200"
+        }
+      ],
+      "key": "vhook"
+    },
+    {
+      "file": "recipes/_recordings/backpack-zip-close.ts",
+      "title": "Light Fabric Rustling, Zipper Zipping.wav",
+      "author": "bmacphail",
+      "url": "https://freesound.org/people/bmacphail/sounds/569542/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 24000,
+      "takes": [
+        {
+          "frames": 14760,
+          "sha256": "cfbfe8b2f7b8b46dcf6b34e6414b6f79f42348f5bceae7942e4ad9c429832155",
+          "takeIndex": 0,
+          "offset24k": 2952,
+          "frames24k": 4560,
+          "filter": "highpass=f=300,lowpass=f=10800"
+        },
+        {
+          "frames": 11640,
+          "sha256": "c839af2c2b00abc4a2b62859a3b50c3465e824e96114de5bf70910dc539d9c8b",
+          "takeIndex": 1,
+          "offset24k": 552,
+          "frames24k": 4560,
+          "filter": "highpass=f=300,lowpass=f=10800"
+        }
+      ],
+      "key": "vrip"
+    },
+    {
+      "file": "recipes/_recordings/burlap-feed-sack-open.ts",
+      "title": "TELV 152 Burlap Bag Rustles.mp3",
+      "author": "mf_gloom",
+      "url": "https://freesound.org/people/mf_gloom/sounds/517849/",
+      "license": "CC0-1.0",
+      "verifiedOn": "2026-11-21",
+      "sampleRate": 24000,
+      "takes": [
+        {
+          "frames": 16156,
+          "sha256": "34b5c5ad56a4d58b36a8e72ba0c7e1ed1c1bacad4523e99a8ec9b8d5e2d4bf58",
+          "takeIndex": 0,
+          "offset24k": 2112,
+          "frames24k": 3600,
+          "filter": "highpass=f=240,lowpass=f=7600"
+        }
+      ],
+      "key": "fabric"
     }
   ]
 }

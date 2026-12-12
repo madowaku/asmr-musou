@@ -4,6 +4,7 @@ docs/v2/REAL_TEXTURE.md export-ignore
 docs/v2/build-bari.py export-ignore
 docs/v2/build-fracture.py export-ignore
 docs/v2/build-texture.py export-ignore
+docs/v2/build-tactile.py export-ignore
 docs/v2/listen-texture.html export-ignore
 docs/v2/real.wav export-ignore
 docs/v2/synth.wav export-ignore

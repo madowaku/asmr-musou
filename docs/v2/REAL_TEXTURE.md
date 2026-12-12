@@ -39,3 +39,27 @@ python docs/v2/build-fracture.py でローカルLuminaの録音台帳に対し�
 - 磁石の粒：`metrostock99`（2 SEAT BELT CLICKS）、`Breviceps`（Normal click）、`DBS_Sounds`（OBJCoin_coins_drop_on_table）を使用。
 
 Edge 390×844 で同一操作を比較録音し、聴感音量は薄氷 -30.6 / -30.7 LUFS、磁石 -39.5 / -40.0 LUFS。実機スピーカー・イヤホンでの聴感採否は本人の試遊後に判断。
+
+## TACTILE POLISH ROUND 3（多層ワックス・蜂の巣・面ファスナー・磁石拡張＋スピーカー調整）— 2026-12-12
+
+研究ブランチ `research/tactile-polish` にて以下を追加（正式版 `deploy/production`・`release/v2.0-two-worlds`・既存研究ブランチ・響きの世界・ゲームルールは未変更、push 未実施）。
+
+1. **追加 CC0-1.0 実録フォーリー（費用0円、ローカル Lumina 台帳で SHA-256 照合済み）**：
+   `python docs/v2/build-tactile.py` で既存 7 ソースに加え下記 7 ソースを 24 kHz モノラル PCM（計約 237 KB、`studio/sound/tactile-pcm.js`）へ統合。出典・URL・ライセンス・元 PCM ハッシュ・フィルタ加工履歴・切り出しオフセットはすべて `studio/sound/tactile-sources.json` に記録。
+   - `magclick`: `5ro4` (`Mouse click and double clicks.wav`, CC0-1.0, takes 0–2) — 磁石の精密吸着・1粒着脱クリック
+   - `waxpeel`: `lunchmoney` (`Lettuce Ripping - Senn K6 SD 788T.WAV`, CC0-1.0, takes 0–1) — 多層ワックスの粘着剥離
+   - `waxtear`: `LampEight` (`Bush weed grass cut rip tear`, CC0-1.0, take 0) — 多層ワックスの破断
+   - `comb`: `minituffy` (`Long Wet Pepper Crunch with Rip.wav`, CC0-1.0, takes 0–1) — 蜂の巣の蜜ろう壁破砕
+   - `ooze`: `billox30` (`Squelch.flac`, CC0-1.0, takes 0–1) — 蜂の巣の粘性ある蜜のにじみ
+   - `vhook`: `bmacphail` (`Light Fabric Rustling, Zipper Zipping.wav`, CC0-1.0, takes 0–1) ＋ `LampEight` (take 1) — 面ファスナーの遅剥がし時・1本ずつのフック外れ音
+   - `vrip`: `bmacphail` (`Light Fabric Rustling, Zipper Zipping.wav`, CC0-1.0, takes 0–1) — 面ファスナーの速剥がし時の連続バリバリ音
+   - `fabric`: `mf_gloom` (`TELV 152 Burlap Bag Rustles.mp3`, CC0-1.0, take 0) — 面ファスナーの貼り直し押さえ音
+
+2. **比較機能と磁石スピーカー用プレゼンス処理**：
+   - 磁石の粒では「現行版 (52f836b)」/「繊細 (イヤホン)」/「実機スピーカー」の3段切替を追加。実機スピーカー時は専用パス（430 Hz HPF + 3350 Hz +3.8 dB ピーク + ゲイン 2.05 倍）を通し、粒子感を保ったまま薄氷と同等の聴感帯へ引き上げ。
+   - 磁石の4つ目の遊び方「模様 (`craft`)」を追加（60度三角格子への吸着・塊ドラッグ合体 `multiSnap`・タップ1粒外し＆長押し外引き1粒ずつ外し `unlinkOne`）。`chain` の複数輪作成＆輪同士吸着 (`groupSnap`)、`gather` の再収集カスケード (`gatherChain`) も追加し、既存3操作（短ドラッグ移動・タップ散開・長押し伸縮）を維持。
+   - Edge `390×844` 実測（同一操作）：
+     - 磁石 3-way：`現行版` -39.3 LUFS (TP -19.1 dBFS) / `繊細` -40.8 LUFS (TP -19.2 dBFS) / `実機スピーカー` -32.3 LUFS (TP -9.3 dBFS)
+     - 多層ワックス：`現行版` -33.4 LUFS (TP -14.0 dBFS) / `ブラッシュアップ版` -33.1 LUFS (TP -15.6 dBFS)
+     - 蜂の巣：`現行版` -36.2 LUFS (TP -17.2 dBFS) / `ブラッシュアップ版` -33.8 LUFS (TP -17.1 dBFS)
+     - 面ファスナー（遅剥がし＋貼り直し＋速引き）：-30.0 LUFS (TP -12.8 dBFS)

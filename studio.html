@@ -8,6 +8,7 @@
     const launchUrl = new URL(location.href);
     for (const key of [...launchUrl.searchParams.keys()]) {
       if (key === 'sound' && ['A', 'real'].includes(launchUrl.searchParams.get(key))) continue;
+      if (key === 'tray' && ['1', 'soap', 'wax', 'kohaku', 'ice', 'sand', 'wrap', 'balloon', 'layers', 'honey', 'velcro', 'magnet'].includes(launchUrl.searchParams.get(key))) continue;
       if (key !== 'lang') launchUrl.searchParams.delete(key);
     }
     if (launchUrl.href !== location.href) history.replaceState(null, '', launchUrl);
@@ -115,16 +116,16 @@
   <dialog id="real-tray" aria-labelledby="real-title">
     <h2 id="real-title">リアル素材</h2>
     <div class="real-tools toy-grid"><button data-real="soap" aria-pressed="true">石鹸</button><button data-real="wax" aria-pressed="false">ロウ</button><button data-real="kohaku" aria-pressed="false">琥珀糖</button>
-      <button data-real="ice">薄氷</button><button data-real="sand">サンド</button><button data-real="wrap">プチプチ</button><button data-real="balloon">風船</button>
-      <button data-real="layers">多層ワックス</button><button data-real="honey">蜂の巣</button><button data-real="magnet">磁石の粒</button></div>
+      <button data-real="ice">薄氷</button><button data-real="sand">サンド</button><button data-real="wrap">プチプチ</button><button data-real="balloon">風船</button><button data-real="honey">蜂の巣</button>
+      <button data-real="layers">多層ワックス</button><button data-real="velcro">面ファスナー</button><button data-real="magnet">磁石の粒</button></div>
     <div class="real-tools" id="tray-audio" style="margin-top:8px">
       <button data-mix="detail">雪と卵の殻</button><button data-mix="touch">指に合わせる</button>
     </div>
     <div class="real-tools" id="tray-polish" role="group" aria-label="手触り比較" style="margin-top:8px" hidden>
-      <button data-polish="current" aria-pressed="false">現行版 (52f836b)</button><button data-polish="polished" aria-pressed="true">ブラッシュアップ版</button>
+      <button data-polish="current" aria-pressed="false">現行版 (52f836b)</button><button data-polish="polished" aria-pressed="true">ブラッシュアップ版</button><button data-polish="speaker" aria-pressed="false" hidden>実機スピーカー</button>
     </div>
     <div class="real-tools" id="magnet-tools" role="group" aria-label="磁石の遊び方" hidden>
-      <button data-magnet="gather">集める</button><button data-magnet="chain">つなぐ</button><button data-magnet="repel">反発</button>
+      <button data-magnet="gather">集める</button><button data-magnet="chain">つなぐ</button><button data-magnet="craft">模様</button><button data-magnet="repel">反発</button>
     </div>
     <canvas id="real-surface" width="640" height="640" aria-label="素材を指で割る"></canvas>
     <p id="real-hint" aria-live="polite"></p>
