@@ -36,48 +36,30 @@
   const speakerButton=tray.querySelector('[data-polish=speaker]');
   const available=!!window.FracturePCM && new URLSearchParams(location.search).get('sound')!=='A';
   const detail=available;
-  let adaptive=available, polishMode='polished', polished=true, lastLanding=-Infinity, release=null, lastMove=0, velocity=0;
+  let adaptive=available, polishMode='speaker', polished=true, lastLanding=-Infinity, release=null, lastMove=0, velocity=0;
   function selectMix(next) {
     adaptive=next;
     release=null;
     mixButtons.forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mix==='touch')===adaptive)));
   }
   function updatePolishLabels() {
-    const cur=tray.querySelector('[data-polish=current]');
     const pol=tray.querySelector('[data-polish=polished]');
-    if (speakerButton) {
-      speakerButton.hidden=kind!=='magnet';
-      if (en) speakerButton.textContent='Phone speaker';
+    if (en) {
+      if (speakerButton) speakerButton.textContent='Speaker';
+      if (pol) pol.textContent='Headphones';
     }
-    if (kind==='magnet') {
-      if (cur) cur.textContent=label('現行版 (52f836b)','Current');
-      if (pol) pol.textContent=label('繊細 (イヤホン)','Delicate');
-    } else if (kind==='velcro') {
-      if (cur) cur.textContent=label('簡易音 (比較用)','Basic synth');
-      if (pol) pol.textContent=label('実録ブラッシュアップ','Real CC0 foley');
-    } else {
-      if (cur) cur.textContent=label('現行版 (52f836b)','Current (52f836b)');
-      if (pol) pol.textContent=label('ブラッシュアップ版','Polished');
-    }
-    const active=(kind!=='magnet' && polishMode==='speaker')?'polished':polishMode;
-    polishButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.polish===active)));
+    polishButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.polish===polishMode)));
   }
   function selectPolish(mode) {
-    polishMode=mode==='current' || mode==='speaker' ? mode : 'polished';
-    polished=polishMode!=='current';
+    polishMode=mode==='polished'?'polished':'speaker';
+    polished=true;
     updatePolishLabels();
-    toy?.setPolish?.(polished);
-    if (kind==='layers') {
-      byId('real-hint').textContent=polished?art.layers.hint:label('左右どちらからでも、一枚ずつ剥がそう','Swipe either way to peel one layer.');
-    } else if (kind==='honey') {
-      byId('real-hint').textContent=polished?art.honey.hint:label('ゆっくり押し込んで、蜜をしぼろう','Press and hold to squeeze out honey.');
-    }
     draw();
   }
   function syncAudioRows() {
-    const hasPolish=['ice','magnet','layers','honey','velcro'].includes(kind);
-    if (polishRow) polishRow.hidden=!hasPolish;
-    byId('tray-audio').style.display=(!available || hasPolish)?'none':'';
+    if (polishRow) polishRow.hidden=kind!=='magnet';
+    const hideMix=!available || ['ice','magnet','layers','honey','velcro'].includes(kind);
+    byId('tray-audio').style.display=hideMix?'none':'';
     updatePolishLabels();
   }
   if (!available) byId('tray-audio').style.display='none';
@@ -85,12 +67,12 @@
     if (en) b.textContent=b.dataset.mix==='detail'?'Snow & shell':'Follow touch';
     b.onclick=()=>selectMix(b.dataset.mix==='touch');
   });
-  if (en && polishRow) polishRow.setAttribute('aria-label','Feel comparison');
+  if (en && polishRow) polishRow.setAttribute('aria-label','Magnet sound balance');
   polishButtons.forEach(b=>{
     b.onclick=()=>selectPolish(b.dataset.polish);
   });
   selectMix(detail);
-  selectPolish('polished');
+  selectPolish('speaker');
   // The same finger can revisit an exposed centre without breaking another cell.
   let core=null, gather=null, cake=null, candies=[];
   const hint=(ja,english)=>{byId('real-hint').textContent=label(ja,english);};
@@ -270,9 +252,7 @@
     toy=['ice','sand','wrap','balloon','layers','honey','velcro','magnet'].includes(kind)?window.makeTrayToy(kind,ctx,cue,hint,reduced,loopHint,polished):null;
     syncAudioRows();
     tray.querySelectorAll('[data-real]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.real===kind)));
-    byId('real-hint').textContent=!polished&&kind==='layers'?label('左右どちらからでも、一枚ずつ剥がそう','Swipe either way to peel one layer.')
-      :!polished&&kind==='honey'?label('ゆっくり押し込んで、蜜をしぼろう','Press and hold to squeeze out honey.')
-      :art[kind].hint;
+    byId('real-hint').textContent=art[kind].hint;
     if(toy) {
       image=null;
       if(kind==='magnet') {setMagnetMode(magnetMode);return;}
